@@ -15,9 +15,19 @@ enum BookingStatus {
   noShow,
 }
 
-enum BookingFeeStatus { pending, paid, refunded, forfeited }
+enum BookingFeeStatus { pending, paid, notRequired, refundPending, refunded, forfeited }
 
-enum PaymentMethod { esewa, khalti, bankTransfer, stripe, other }
+enum SettlementStatus { none, pendingAdmin, completed }
+
+extension SettlementStatusLabel on SettlementStatus {
+  String get label => switch (this) {
+        SettlementStatus.none => 'None',
+        SettlementStatus.pendingAdmin => 'Pending admin transfer',
+        SettlementStatus.completed => 'Transferred',
+      };
+}
+
+enum PaymentMethod { esewa, khalti, bankTransfer, stripe, cash, other }
 
 /// Gateways the backend can start a payment with.
 enum PaymentGateway { khalti, esewa }
@@ -87,7 +97,9 @@ extension BookingFeeStatusLabel on BookingFeeStatus {
   String get label => switch (this) {
         BookingFeeStatus.pending => 'Fee due',
         BookingFeeStatus.paid => 'Fee paid',
-        BookingFeeStatus.refunded => 'Fee refunded',
+        BookingFeeStatus.notRequired => 'Pay on door',
+        BookingFeeStatus.refundPending => 'Refund pending',
+        BookingFeeStatus.refunded => 'Refunded',
         BookingFeeStatus.forfeited => 'Fee forfeited',
       };
 }
@@ -98,7 +110,8 @@ extension PaymentMethodLabel on PaymentMethod {
         PaymentMethod.khalti => 'Khalti',
         PaymentMethod.bankTransfer => 'Bank transfer',
         PaymentMethod.stripe => 'Debit / credit card',
-        PaymentMethod.other => 'Pay at move-in',
+        PaymentMethod.cash => 'Cash on door',
+        PaymentMethod.other => 'Other',
       };
 }
 

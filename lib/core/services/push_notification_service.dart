@@ -4,7 +4,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hamrospace/core/network/api_client.dart';
-import 'package:hamrospace/core/services/local_notification_service.dart';
 import 'package:hamrospace/features/notification/data/datasources/notification_remote_data_source.dart';
 
 @pragma('vm:entry-point')
@@ -18,10 +17,9 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 /// Handles FCM push (real OS push, including closed-app delivery when configured).
 /// Safe to call when Firebase is not configured; it will no-op.
 class PushNotificationService {
-  PushNotificationService(this._api, this._localNotifications);
+  PushNotificationService(this._api, [Object? _]);
 
   final ApiClient _api;
-  final LocalNotificationService _localNotifications;
   bool _initialized = false;
 
   Future<void> init() async {
@@ -40,19 +38,8 @@ class PushNotificationService {
       final messaging = FirebaseMessaging.instance;
       await messaging.requestPermission(alert: true, badge: true, sound: true);
 
-      // Foreground messages: show local OS notification.
-      FirebaseMessaging.onMessage.listen((message) {
-        final notification = message.notification;
-        final title = notification?.title ?? message.data['title']?.toString() ?? 'HamroSpace';
-        final body = notification?.body ?? message.data['body']?.toString() ?? '';
-        if (body.isEmpty && notification?.title == null) return;
-        _localNotifications.show(
-          id: title.hashCode ^ body.hashCode,
-          title: title,
-          body: body,
-        );
-      });
-
+      // Foreground FCM messages are handled by pushDeviceRegistrationProvider
+      // in notification_providers.dart so local OS notifications are shown once.
       await _registerCurrentToken();
       messaging.onTokenRefresh.listen((token) => _registerToken(token));
     } catch (_) {

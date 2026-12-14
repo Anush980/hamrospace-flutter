@@ -24,6 +24,8 @@ class ListingSummary {
     this.longitude,
     this.area,
     this.distanceKm,
+    this.bookingMode,
+    this.negotiable = false,
   });
 
   final String id;
@@ -43,6 +45,8 @@ class ListingSummary {
 
   /// Distance from the requested point, when returned by the recommendation API.
   final double? distanceKm;
+  final BookingMode? bookingMode;
+  final bool negotiable;
   final PropertyType propertyType;
   final RoomType roomType;
   final bool verified;
@@ -87,6 +91,23 @@ class ListingHost {
   final String? profileImageUrl;
 }
 
+class ListingContactInfo {
+  const ListingContactInfo({
+    this.name,
+    this.phoneNumber,
+    this.whatsappNumber,
+  });
+
+  final String? name;
+  final String? phoneNumber;
+  final String? whatsappNumber;
+
+  bool get isEmpty =>
+      (name == null || name!.trim().isEmpty) &&
+      (phoneNumber == null || phoneNumber!.trim().isEmpty) &&
+      (whatsappNumber == null || whatsappNumber!.trim().isEmpty);
+}
+
 class ListingDetail {
   const ListingDetail({
     required this.id,
@@ -124,6 +145,10 @@ class ListingDetail {
     this.updatedAt,
     this.rejectionReason,
     this.area,
+    this.bookingMode,
+    this.negotiable = false,
+    this.isThirdPartyListing,
+    this.contactInfo,
   });
 
   final String id;
@@ -163,9 +188,16 @@ class ListingDetail {
   final DateTime? updatedAt;
   final String? rejectionReason;
   final String? area;
+  final BookingMode? bookingMode;
+  final bool negotiable;
+  final bool? isThirdPartyListing;
+  final ListingContactInfo? contactInfo;
 
   /// False when the backend sent no coordinates (they arrive as 0,0, which is open ocean on a map).
   bool get hasLocation => latitude.abs() > 0.0001 || longitude.abs() > 0.0001;
+
+  /// Whether guests can currently book or request this listing.
+  bool get isBookable => available && active && status == ListingStatus.active;
 }
 
 class ListingFilter {
@@ -250,6 +282,10 @@ class ListingCreateParams {
     this.houseRules = const [],
     this.amenityIds = const [],
     this.area,
+    this.bookingMode,
+    this.negotiable,
+    this.isThirdPartyListing,
+    this.contactInfo,
   });
 
   final String title;
@@ -273,6 +309,10 @@ class ListingCreateParams {
   final List<String> houseRules;
   final List<String> amenityIds;
   final String? area; // max 150 chars
+  final BookingMode? bookingMode;
+  final bool? negotiable;
+  final bool? isThirdPartyListing;
+  final ListingContactInfo? contactInfo;
 }
 
 /// PATCH /listings/{id}: only non-null fields are sent.
@@ -300,6 +340,10 @@ class ListingUpdateParams {
     this.houseRules,
     this.amenityIds,
     this.area,
+    this.bookingMode,
+    this.negotiable,
+    this.isThirdPartyListing,
+    this.contactInfo,
   });
 
   final String? title;
@@ -324,6 +368,10 @@ class ListingUpdateParams {
   final List<String>? houseRules;
   final List<String>? amenityIds;
   final String? area;
+  final BookingMode? bookingMode;
+  final bool? negotiable;
+  final bool? isThirdPartyListing;
+  final ListingContactInfo? contactInfo;
 }
 
 extension ListingDetailSummary on ListingDetail {
@@ -346,6 +394,8 @@ extension ListingDetailSummary on ListingDetail {
         area: area,
         latitude: latitude,
         longitude: longitude,
+        bookingMode: bookingMode,
+        negotiable: negotiable,
         coverImageUrl: (coverImageUrl != null && coverImageUrl!.isNotEmpty)
             ? coverImageUrl
             : (images.isEmpty ? null : images.first.imageUrl),

@@ -81,20 +81,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // A logged-in user must never see the registration form.
-    final authStatus = ref.watch(authControllerProvider.select((s) => s.status));
-    if (authStatus == AuthStatus.authenticated) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final dest = widget.from;
-        if (dest != null) {
-          context.canPop() ? context.pop() : context.go(dest);
-        } else {
-          context.go(AppRoutes.explore);
-        }
-      });
-    }
-
     final p = context.palette;
     final t = Theme.of(context).textTheme;
     final f = _failure;

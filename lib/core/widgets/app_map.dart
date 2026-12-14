@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:hamrospace/core/config/app_config.dart';
+import 'package:hamrospace/core/services/map_tile_cache_service.dart';
 import 'package:hamrospace/core/theme/app_palette.dart';
 import 'package:hamrospace/core/widgets/animated_pin.dart';
 import 'package:latlong2/latlong.dart';
@@ -14,6 +15,8 @@ class AppMap extends StatelessWidget {
     super.key,
     required this.center,
     this.zoom = 15,
+    this.minZoom = 5,
+    this.maxZoom = 19,
     this.controller,
     this.markers = const [],
     this.interactive = true,
@@ -26,6 +29,8 @@ class AppMap extends StatelessWidget {
 
   final LatLng center;
   final double zoom;
+  final double minZoom;
+  final double maxZoom;
   final MapController? controller;
   final List<Marker> markers;
   final bool interactive;
@@ -57,6 +62,22 @@ class AppMap extends StatelessWidget {
     final attribution = hasKey
         ? '\u00a9 OpenStreetMap contributors \u00a9 CARTO'
         : '\u00a9 OpenStreetMap contributors';
+
+    TileLayer baseLayer({required int maxNativeZoom, int minNativeZoom = 0, double? minZoom, double? maxZoom}) =>
+        TileLayer(
+          urlTemplate: _tileUrl(dark),
+          fallbackUrl: _osm,
+          tileProvider: NetworkTileProvider(cachingProvider: MapTileCacheService.instance),
+          retinaMode: hasKey && RetinaMode.isHighDensity(context),
+          userAgentPackageName: 'com.hamrospace.app',
+          minNativeZoom: minNativeZoom,
+          maxNativeZoom: maxNativeZoom,
+          minZoom: minZoom ?? this.minZoom,
+          maxZoom: maxZoom ?? this.maxZoom,
+          keepBuffer: 8,
+          panBuffer: 1,
+        );
+
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -65,15 +86,20 @@ class AppMap extends StatelessWidget {
           options: MapOptions(
             initialCenter: center,
             initialZoom: zoom,
-            minZoom: 3,
-            maxZoom: 19,
+            minZoom: minZoom,
+            maxZoom: maxZoom,
             backgroundColor: p.mapBg,
-            onMapReady: onMapReady,
+            cameraConstraint: CameraConstraint.containCenter(bounds: MapTileCacheService.nepalBounds),
+            onMapReady: () {
+              // Warm Nepal overview tiles once in background (cached on disk).
+              // ignore: discarded_futures
+              MapTileCacheService.preseedNepal(maxZoom: 12);
+              onMapReady?.call();
+            },
             onTap: onTap == null ? null : (_, point) => onTap!(point),
             onPositionChanged: onPositionChanged == null
                 ? null
-                : (camera, hasGesture) =>
-                    onPositionChanged!(camera, hasGesture),
+                : (camera, hasGesture) => onPositionChanged!(camera, hasGesture),
             interactionOptions: InteractionOptions(
               flags: interactive
                   ? InteractiveFlag.all & ~InteractiveFlag.rotate
@@ -81,13 +107,12 @@ class AppMap extends StatelessWidget {
             ),
           ),
           children: [
-            TileLayer(
-              urlTemplate: _tileUrl(dark),
-              fallbackUrl: _osm,
-              retinaMode: hasKey && RetinaMode.isHighDensity(context),
-              userAgentPackageName: 'com.hamrospace.app',
-              maxNativeZoom: hasKey ? 20 : 19,
-            ),
+            // Low-zoom base (z0-z12): cached/preseeded for Nepal. When zoomed
+            // beyond z12 before detail tiles load, this upscales (slightly
+            // blurry) instead of showing blank/background.
+            baseLayer(maxNativeZoom: 12),
+            // Sharp detail overlay (z13+): loads on demand and is cached.
+            baseLayer(minNativeZoom: 13, minZoom: 13.0, maxNativeZoom: hasKey ? 20 : 19),
             ...layersBelow,
             if (markers.isNotEmpty) MarkerLayer(markers: markers),
             ...children,

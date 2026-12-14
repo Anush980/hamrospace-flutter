@@ -209,7 +209,7 @@ class _ResultsList extends ConsumerWidget {
         onRefresh: refresh,
         child: ListView.separated(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
           itemCount: state.results.length,
           separatorBuilder: (_, __) => const SizedBox(height: 14),
           itemBuilder: (context, i) {
@@ -224,47 +224,57 @@ class _ResultsList extends ConsumerWidget {
       );
     }
 
-    return Column(children: [
-      Container(
-        decoration: BoxDecoration(
-            color: p.surface,
-            border: Border(bottom: BorderSide(color: p.line))),
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                _RoundButton(
-                    icon: Icons.tune_rounded,
-                    tooltip: 'Filters',
-                    onTap: onFilters),
-                const SizedBox(width: 10),
-                const Expanded(child: _LocationPill()),
-                const SizedBox(width: 10),
-                _ModeChip(
-                    icon: Icons.map_outlined,
-                    label: 'Map',
-                    onTap: () => notifier.setShowMap(true)),
-              ]),
-              const SizedBox(height: 10),
-              const _RadiusChips(),
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Text(
-                  state.loading
-                      ? 'Finding places\u2026'
-                      : '${state.results.length} place${state.results.length == 1 ? '' : 's'} within ${state.radiusKm.round()} km \u00b7 nearest first',
-                  style: t.bodySmall,
-                ),
-              ),
-            ]),
+    return Stack(children: [
+      Column(children: [
+        Container(
+          decoration: BoxDecoration(
+              color: p.surface,
+              border: Border(bottom: BorderSide(color: p.line))),
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      const Expanded(child: _LocationPill()),
+                      const SizedBox(width: 10),
+                      _RoundButton(
+                          icon: Icons.tune_rounded,
+                          tooltip: 'Filters',
+                          onTap: onFilters),
+                    ]),
+                    const SizedBox(height: 10),
+                    const _RadiusChips(),
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Text(
+                        state.loading
+                            ? 'Finding places\u2026'
+                            : '${state.results.length} place${state.results.length == 1 ? '' : 's'} within ${state.radiusKm.round()} km \u00b7 nearest first',
+                        style: t.bodySmall,
+                      ),
+                    ),
+                  ]),
+            ),
+          ),
+        ),
+        Expanded(child: body),
+      ]),
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: 16,
+        child: Center(
+          child: _FloatingModeButton(
+            icon: Icons.map_outlined,
+            label: 'Map',
+            onTap: () => notifier.setShowMap(true),
           ),
         ),
       ),
-      Expanded(child: body),
     ]);
   }
 }
@@ -368,6 +378,7 @@ class _ResultsMapState extends ConsumerState<_ResultsMap> {
         child: AppMap(
           center: _camera,
           zoom: 13,
+          maxZoom: 15, // prevent street-level zoom (privacy for listing locations)
           controller: _controller,
           onMapReady: () {
             _ready = true;
@@ -385,12 +396,13 @@ class _ResultsMapState extends ConsumerState<_ResultsMap> {
                 radius: state.radiusKm * 1000,
                 useRadiusInMeter: true,
                 color: p.primary.withValues(alpha: 0.08),
-                borderColor: p.primary.withValues(alpha: 0.6),
+                borderColor: p.primary.withValues(alpha: 0.7),
                 borderStrokeWidth: 2,
               ),
             ]),
           ],
           markers: [
+            pinMarker(LatLng(center.latitude, center.longitude), p.primary),
             if (_me != null) myLocationMarker(_me!),
             for (final m
                 in state.results.where((r) => r.listing.id != state.selectedId))
@@ -414,18 +426,12 @@ class _ResultsMapState extends ConsumerState<_ResultsMap> {
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
             child: Column(children: [
               Row(children: [
+                const Expanded(child: _LocationPill()),
+                const SizedBox(width: 10),
                 _RoundButton(
                     icon: Icons.tune_rounded,
                     tooltip: 'Filters',
                     onTap: widget.onFilters),
-                const SizedBox(width: 10),
-                const Expanded(child: _LocationPill()),
-                const SizedBox(width: 10),
-                _ModeChip(
-                  icon: Icons.view_agenda_outlined,
-                  label: 'List',
-                  onTap: () => notifier.setShowMap(false),
-                ),
               ]),
               const SizedBox(height: 10),
               const _RadiusChips(),
@@ -462,6 +468,19 @@ class _ResultsMapState extends ConsumerState<_ResultsMap> {
         child: MapControls(controller: _controller, onLocate: _locate),
       ),
 
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: selected != null ? 120 : 210,
+        child: Center(
+          child: _FloatingModeButton(
+            icon: Icons.view_agenda_outlined,
+            label: 'List',
+            onTap: () => notifier.setShowMap(false),
+          ),
+        ),
+      ),
+
       // Bottom: tapped pin card, or the draggable results list
       if (selected != null)
         Positioned(
@@ -478,6 +497,43 @@ class _ResultsMapState extends ConsumerState<_ResultsMap> {
       else
         _ResultsSheet(state: state, onRetry: _searchHere),
     ]);
+  }
+}
+
+class _FloatingModeButton extends StatelessWidget {
+  const _FloatingModeButton(
+      {required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Material(
+      color: p.ink,
+      elevation: 5,
+      borderRadius: BorderRadius.circular(999),
+      shadowColor: Colors.black45,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 18, color: p.canvas),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: p.canvas,
+                    fontWeight: FontWeight.w800,
+                  ),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 }
 

@@ -142,6 +142,25 @@ class _PayBookingSheetState extends ConsumerState<PayBookingSheet> {
     final t = Theme.of(context).textTheme;
     final waiting = _payment != null;
 
+    if (!AppConfig.khaltiEnabled) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Expanded(child: Text('Pay on door', style: t.headlineMedium)),
+              IconButton(onPressed: () => Navigator.of(context).pop(false), icon: const Icon(Icons.close_rounded)),
+            ]),
+            const SizedBox(height: 8),
+            Text('Online payment is disabled. Please pay cash directly to the host when you arrive.', style: t.bodyMedium),
+            const SizedBox(height: 16),
+            AppButton(label: 'Got it', onPressed: () => Navigator.of(context).pop(false)),
+          ]),
+        ),
+      );
+    }
+
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
@@ -182,13 +201,14 @@ class _PayBookingSheetState extends ConsumerState<PayBookingSheet> {
               border: Border.all(color: p.accent, width: 1.6),
             ),
             child: Row(children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: const Color(0xFF5C2D91), borderRadius: BorderRadius.circular(12)),
-                child: const Text('K',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20)),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.asset(
+                  'assets/khalti/khalti-logo.png',
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.cover,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -197,7 +217,6 @@ class _PayBookingSheetState extends ConsumerState<PayBookingSheet> {
                   Text('Pay with your Khalti wallet', style: t.bodySmall),
                 ]),
               ),
-              Icon(Icons.verified_rounded, color: p.verified),
             ]),
           ),
           const SizedBox(height: 10),

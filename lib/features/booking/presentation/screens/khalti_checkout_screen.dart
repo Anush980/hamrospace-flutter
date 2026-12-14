@@ -121,21 +121,13 @@ class _KhaltiCheckoutScreenState extends State<KhaltiCheckoutScreen> {
         titleSpacing: 0,
         title: Row(
           children: [
-            Container(
-              width: 28,
-              height: 28,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: const Color(0xFF5C2D91),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Text(
-                'K',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 15,
-                ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset(
+                'assets/khalti/khalti-logo.png',
+                width: 28,
+                height: 28,
+                fit: BoxFit.cover,
               ),
             ),
             const SizedBox(width: 10),

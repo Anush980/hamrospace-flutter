@@ -6,6 +6,8 @@ enum PricingType { perNight, perWeek, perMonth, perHalfYear, perYear }
 
 enum ListingStatus { active, pending, rented, rejected }
 
+enum BookingMode { direct, request }
+
 extension PropertyTypeLabel on PropertyType {
   String get label => switch (this) {
         PropertyType.apartment => 'Apartment',

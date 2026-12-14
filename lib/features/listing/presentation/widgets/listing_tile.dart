@@ -8,11 +8,21 @@ import 'package:hamrospace/features/listing/domain/entities/listing_enums.dart';
 
 /// Compact horizontal card (thumbnail left) for map results and bottom sheets.
 class ListingTile extends StatelessWidget {
-  const ListingTile({super.key, required this.listing, this.distanceKm, this.onTap, this.onClose});
+  const ListingTile({
+    super.key,
+    required this.listing,
+    this.distanceKm,
+    this.onTap,
+    this.onClose,
+    this.showBadges = true,
+  });
   final ListingSummary listing;
   final double? distanceKm;
   final VoidCallback? onTap;
   final VoidCallback? onClose;
+
+  /// When false, hides the Negotiable chip and the trailing rating/"New" label.
+  final bool showBadges;
 
   @override
   Widget build(BuildContext context) {
@@ -65,8 +75,27 @@ class ListingTile extends StatelessWidget {
                   Row(children: [
                     Text(formatRs(listing.rent), style: t.titleSmall?.copyWith(fontSize: 15)),
                     Text(' ${listing.pricingType.unit}', style: t.bodySmall),
-                    const Spacer(),
-                    Text(hasRating ? '\u2605 ${listing.averageRating!.toStringAsFixed(1)}' : 'New', style: t.labelMedium),
+                    if (showBadges && listing.negotiable) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: p.verifiedBg,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'Negotiable',
+                          style: t.labelSmall?.copyWith(
+                            color: p.verified,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (showBadges) ...[
+                      const Spacer(),
+                      Text(hasRating ? '\u2605 ${listing.averageRating!.toStringAsFixed(1)}' : 'New', style: t.labelMedium),
+                    ],
                   ]),
                 ]),
               ),

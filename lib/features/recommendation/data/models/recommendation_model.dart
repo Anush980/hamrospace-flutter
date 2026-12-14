@@ -32,6 +32,8 @@ class RecommendationModel {
       area: listing.area,
       latitude: listing.latitude,
       longitude: listing.longitude,
+      bookingMode: listing.bookingMode,
+      negotiable: listing.negotiable,
       distanceKm: asDouble(j['distanceKm']),
     );
   }

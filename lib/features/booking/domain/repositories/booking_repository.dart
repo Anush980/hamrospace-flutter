@@ -17,9 +17,12 @@ abstract interface class BookingRepository {
   // Host
   Future<Result<PageResult<BookingSummary>>> incomingRequests(PageRequest page);
   Future<Result<BookingDetail>> accept(String id);
+  Future<Result<BookingDetail>> counterOffer(String id, num counterPrice);
+  Future<Result<BookingDetail>> acceptCounterOffer(String id);
   Future<Result<BookingDetail>> reject(String id, String reason);
   Future<Result<BookingDetail>> confirm(String id);
   Future<Result<BookingDetail>> checkIn(String id);
   Future<Result<BookingDetail>> markNoShow(String id);
   Future<Result<BookingDetail>> complete(String id);
+  Future<Result<CancellationPreview>> cancellationPreview(String id);
 }

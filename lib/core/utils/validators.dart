@@ -3,11 +3,25 @@ class Validators {
   const Validators._();
 
   static final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+  static final _phone = RegExp(r'^[+0-9\s-]{7,30}$');
 
   static String? email(String? v) {
     final s = v?.trim() ?? '';
     if (s.isEmpty) return 'Enter your email';
     if (!_email.hasMatch(s)) return 'Enter a valid email';
+    return null;
+  }
+
+  /// Backend ContactInfoRequest: 7-30 chars of digits, spaces, '+', '-'.
+  static String? phone(
+    String? v, {
+    bool required = false,
+    String emptyMessage = 'Enter a phone number',
+    String invalidMessage = 'Enter a valid phone number',
+  }) {
+    final s = v?.trim() ?? '';
+    if (s.isEmpty) return required ? emptyMessage : null;
+    if (!_phone.hasMatch(s)) return invalidMessage;
     return null;
   }
 

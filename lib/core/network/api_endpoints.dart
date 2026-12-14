@@ -48,11 +48,21 @@ class ApiEndpoints {
   static const bookingRequests =
       '/v1/bookings/requests'; // host: incoming requests
   static String bookingAccept(String id) => '/v1/bookings/$id/accept'; // host
+  static String bookingCounterOffer(String id) => '/v1/bookings/$id/counter-offer';
+  static String bookingAcceptCounter(String id) => '/v1/bookings/$id/accept-counter';
   static String bookingReject(String id) => '/v1/bookings/$id/reject'; // host
   static String bookingComplete(String id) =>
       '/v1/bookings/$id/complete'; // host
   static String bookingPaymentInitiate(String id) =>
       '/v1/bookings/$id/payments/initiate';
+  static String bookingCancellationPreview(String id) =>
+      '/v1/bookings/$id/cancellation-preview';
+  static const adminSettlements = '/v1/bookings/admin/settlements';
+  static String adminRefundTransferred(String id) =>
+      '/v1/bookings/$id/admin/refund-transferred';
+  static String adminHostPayoutTransferred(String id) =>
+      '/v1/bookings/$id/admin/host-payout-transferred';
+  static const paymentConfig = '/v1/payments/config';
   static String paymentVerify(String paymentId) =>
       '/v1/payments/$paymentId/verify';
 
@@ -74,6 +84,29 @@ class ApiEndpoints {
   static const notificationsReadAll = '/v1/notifications/read-all';
   static String notificationRead(String id) => '/v1/notifications/$id/read';
   static const notificationDevices = '/v1/notifications/devices';
+
+  // ── Home services (public) ───────────────────────────────────────────────
+  static const homeServices = '/v1/home-services';
+  static const homeServiceCategories = '/v1/home-services/categories';
+  static String homeServiceDetail(String id) => '/v1/home-services/$id';
+  static String updateMyHomeService(String id) => '/v1/home-services/$id';
+  static String toggleMyHomeServiceActive(String id) =>
+      '/v1/home-services/$id/toggle-active';
+  static const homeServiceTemplates = '/v1/home-services/templates';
+
+  // ── Admin home services ─────────────────────────────────────────────────
+  static const adminHomeServices = '/v1/admin/home-services';
+  static const adminHomeServiceCategories =
+      '/v1/admin/home-services/categories';
+  static const adminHomeServiceTemplates = '/v1/admin/home-services/templates';
+  static String adminHomeService(String id) => '/v1/admin/home-services/$id';
+  static String adminHomeServiceCategory(String id) =>
+      '/v1/admin/home-services/categories/$id';
+  static String adminHomeServiceTemplate(String id) =>
+      '/v1/admin/home-services/templates/$id';
+  static String adminHomeServiceApproval(String id) =>
+      '/v1/admin/home-services/$id/approval';
+  static const myHomeServices = '/v1/home-services/me';
 
   // Amenities
   static const amenities = '/v1/amenities';

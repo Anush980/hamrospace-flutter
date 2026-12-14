@@ -11,7 +11,7 @@ import 'package:hamrospace/core/widgets/rating_stars.dart';
 import 'package:hamrospace/core/widgets/state_views.dart';
 import 'package:hamrospace/core/utils/image_types.dart';
 import 'package:hamrospace/features/review/domain/entities/review.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:hamrospace/core/utils/image_pick.dart';
 import 'package:hamrospace/features/review/presentation/providers/review_providers.dart';
 
 /// `POST /v1/reviews` (only for completed bookings). Pops with `true` on success.
@@ -50,7 +50,7 @@ class _ReviewSheetState extends ConsumerState<ReviewSheet> {
   }
 
   Future<void> _pickPhotos() async {
-    final picked = await ImagePicker().pickMultiImage(maxWidth: 1600, imageQuality: 85);
+    final picked = await pickImages(context, maxWidth: 1600, imageQuality: 85);
     if (picked.isEmpty || !mounted) return;
     setState(() {
       for (final x in picked) {

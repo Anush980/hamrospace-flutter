@@ -58,7 +58,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       );
       final dest = widget.from;
       if (dest != null) {
-        context.canPop() ? context.pop() : context.go(dest);
+        // Replace this screen with the destination so the previous screen
+        // (e.g. Home) stays underneath and its close button can pop back.
+        context.canPop() ? context.pushReplacement(dest) : context.go(dest);
       } else {
         context.go(AppRoutes.explore);
       }
@@ -76,34 +78,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Safety net: if auth becomes authenticated while this screen is up (or the
-    // screen is somehow shown to an already-logged-in user), leave immediately.
-    final authStatus = ref.watch(authControllerProvider.select((s) => s.status));
-    if (authStatus == AuthStatus.authenticated) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final dest = widget.from;
-        if (dest != null) {
-          context.canPop() ? context.pop() : context.go(dest);
-        } else {
-          context.go(AppRoutes.explore);
-        }
-      });
-    }
-
     final f = _failure;
     final hasFieldErrors = f != null && f.fieldErrors.isNotEmpty;
     return AuthScaffold(
       title: 'Welcome back',
       subtitle: 'Log in to book places, save favourites and list your own.',
       onClose: _loading ? null : _close,
-      footer: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text('New to HamroSpace?', style: Theme.of(context).textTheme.bodyMedium),
-        TextButton(
-          onPressed: _loading ? null : () => context.pushReplacement(AppRoutes.registerWith(widget.from)),
-          child: const Text('Create account'),
-        ),
-      ]),
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Text('New here?', style: Theme.of(context).textTheme.bodyMedium),
+            TextButton(
+              onPressed: _loading
+                  ? null
+                  : () => context.pushReplacement(AppRoutes.registerWith(widget.from)),
+              child: const Text('Create account'),
+            ),
+          ]),
+          TextButton(
+            onPressed: _loading ? null : () => context.push(AppRoutes.helpCentre),
+            child: const Text('Need help? Help centre'),
+          ),
+        ],
+      ),
       child: Form(
         key: _formKey,
         child: Column(

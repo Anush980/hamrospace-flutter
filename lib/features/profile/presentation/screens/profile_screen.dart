@@ -1,44 +1,158 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hamrospace/core/di/core_providers.dart';
 import 'package:hamrospace/core/result/result.dart';
 import 'package:hamrospace/core/router/app_router.dart';
 import 'package:hamrospace/core/theme/app_palette.dart';
 import 'package:hamrospace/core/theme/app_theme.dart';
+import 'package:hamrospace/core/theme/theme_mode_controller.dart';
 import 'package:hamrospace/core/widgets/app_button.dart';
-import 'package:hamrospace/features/notification/presentation/providers/notification_providers.dart';
+import 'package:hamrospace/core/widgets/report_sheet.dart';
 import 'package:hamrospace/features/auth/presentation/providers/auth_controller.dart';
-import 'package:hamrospace/features/auth/presentation/providers/auth_providers.dart';
-import 'package:hamrospace/features/auth/presentation/widgets/guest_gate.dart';
 import 'package:hamrospace/features/profile/domain/entities/profile_enums.dart';
+import 'package:hamrospace/features/notification/presentation/providers/notification_providers.dart';
 import 'package:hamrospace/features/profile/domain/entities/user_profile.dart';
 import 'package:hamrospace/features/profile/presentation/providers/profile_providers.dart';
 import 'package:hamrospace/features/profile/presentation/widgets/user_avatar.dart';
 
-/// Profile hub (Airbnb style): profile card, bookings + notifications, host promo, settings, log out.
+/// Profile hub. Logged-out users see a welcome + public links + appearance.
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = context.palette;
-    final t = Theme.of(context).textTheme;
     final auth = ref.watch(authControllerProvider);
     if (auth.status != AuthStatus.authenticated) {
-      return const GuestGate(
-        icon: Icons.person_outline_rounded,
-        title: 'Profile',
-        message: 'Log in to see your bookings, notifications and profile.',
-        from: AppRoutes.profile,
-      );
+      return const _LoggedOutProfile();
     }
+    return const _LoggedInProfile();
+  }
+}
+
+class _LoggedOutProfile extends ConsumerWidget {
+  const _LoggedOutProfile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).textTheme;
+    final p = context.palette;
+    final mode = ref.watch(themeModeProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profile')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        children: [
+          _Card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Welcome to HamroSpace', style: t.titleLarge),
+                const SizedBox(height: 6),
+                Text(
+                  'Log in to book places, save favourites and list your own.',
+                  style: t.bodyMedium?.copyWith(color: p.muted),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppButton(
+                        label: 'Create account',
+                        variant: AppButtonVariant.secondary,
+                        onPressed: () =>
+                            context.push(AppRoutes.registerWith(AppRoutes.profile)),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: AppButton(
+                        label: 'Log in',
+                        onPressed: () =>
+                            context.push(AppRoutes.loginWith(AppRoutes.profile)),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          const _GroupTitle('Support'),
+          const SizedBox(height: 10),
+          _Group(children: [
+            _NavRow(
+              icon: Icons.help_outline_rounded,
+              label: 'Help centre',
+              onTap: () => context.push(AppRoutes.helpCentre),
+            ),
+            _NavRow(
+              icon: Icons.chat_bubble_outline_rounded,
+              label: 'Contact us',
+              onTap: () => context.push(AppRoutes.contactUs),
+            ),
+            _NavRow(
+              icon: Icons.info_outline_rounded,
+              label: 'About HamroSpace',
+              onTap: () => context.push(AppRoutes.about),
+            ),
+          ]),
+          const SizedBox(height: 24),
+          const _GroupTitle('Appearance'),
+          const SizedBox(height: 10),
+          _Card(
+            padding: const EdgeInsets.all(16),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<ThemeMode>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: ThemeMode.system, label: Text('System')),
+                  ButtonSegment(value: ThemeMode.light, label: Text('Light')),
+                  ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+                ],
+                selected: {mode},
+                onSelectionChanged: (s) =>
+                    ref.read(themeModeProvider.notifier).set(s.first),
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          const _GroupTitle('Legal'),
+          const SizedBox(height: 10),
+          _Group(children: [
+            _NavRow(
+              icon: Icons.description_outlined,
+              label: 'Terms and conditions',
+              onTap: () => context.push(AppRoutes.terms),
+            ),
+            _NavRow(
+              icon: Icons.privacy_tip_outlined,
+              label: 'Privacy policy',
+              onTap: () => context.push(AppRoutes.privacy),
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoggedInProfile extends ConsumerWidget {
+  const _LoggedInProfile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).textTheme;
+    final p = context.palette;
+    final auth = ref.watch(authControllerProvider);
     final user = auth.user;
     final UserProfile? profile = ref.watch(myProfileProvider).valueOrNull;
     final unseen = ref.watch(notificationUnreadCountProvider);
-
     final name = profile?.displayName ?? user?.displayName ?? '';
-    final email = profile?.email ?? user?.email ?? '';
-    final verified = profile?.isEmailVerified ?? user?.emailVerified ?? true;
+    final isAdmin = (profile?.role ?? user?.role) == UserRole.admin;
 
     return Scaffold(
       appBar: AppBar(
@@ -46,15 +160,15 @@ class ProfileScreen extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: 'Notifications',
+            onPressed: () => context.push(AppRoutes.notifications),
             icon: Badge(
               isLabelVisible: unseen > 0,
               label: Text('$unseen'),
-              backgroundColor: p.primary,
+              backgroundColor: context.palette.primary,
               child: const Icon(Icons.notifications_none_rounded),
             ),
-            onPressed: () => context.push(AppRoutes.activity),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 8),
         ],
       ),
       body: RefreshIndicator(
@@ -66,125 +180,143 @@ class ProfileScreen extends ConsumerWidget {
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
-            // Profile card
             _Card(
               onTap: () => context.push(AppRoutes.viewProfile),
-              child: Row(children: [
-                UserAvatar(
-                    name: name, imageUrl: profile?.profileImageUrl, size: 64),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
+              child: Row(
+                children: [
+                  UserAvatar(name: name, imageUrl: profile?.profileImageUrl, size: 56),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(name,
-                            style: t.titleLarge,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
+                        Text(name, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
                         const SizedBox(height: 2),
-                        Text('Show profile', style: t.bodyMedium),
-                      ]),
-                ),
-                Icon(Icons.chevron_right_rounded, color: p.muted),
-              ]),
+                        Text('View profile', style: t.bodyMedium?.copyWith(color: p.muted)),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: p.muted),
+                ],
+              ),
             ),
-            if (!verified) ...[
-              const SizedBox(height: 12),
-              _VerifyEmailCard(email: email),
-            ],
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(
-                child: _Shortcut(
-                  icon: Icons.event_available_outlined,
-                  label: 'Bookings',
-                  onTap: () => context.go(AppRoutes.bookingsTab),
+            if (isAdmin) ...[
+              const SizedBox(height: 16),
+              _Card(
+                onTap: () => context.push(AppRoutes.admin),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: p.primarySoft,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.admin_panel_settings_outlined,
+                        color: p.primarySoftText,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Admin Panel', style: t.titleMedium),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Manage users, listings, reviews, refunds & alerts',
+                            style: t.bodySmall?.copyWith(color: p.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: p.muted),
+                  ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _Shortcut(
-                  icon: Icons.notifications_none_rounded,
-                  label: 'Notifications',
-                  badge: unseen,
-                  onTap: () => context.push(AppRoutes.activity),
-                ),
+            ],
+            const SizedBox(height: 16),
+            _Card(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('List your place', style: t.titleMedium),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Start hosting and earn extra income.',
+                    style: t.bodyMedium?.copyWith(color: p.muted),
+                  ),
+                  const SizedBox(height: 16),
+                  AppButton(
+                    label: 'Start',
+                    onPressed: () => context.push(AppRoutes.newListing),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            _Group(children: [
+              _NavRow(
+                icon: Icons.bookmark_border_rounded,
+                label: 'Saved places',
+                onTap: () => context.push(AppRoutes.saved),
+              ),
+              _NavRow(
+                icon: Icons.home_work_outlined,
+                label: 'My listings',
+                onTap: () => context.push(AppRoutes.host),
+              ),
+              _NavRow(
+                icon: Icons.handyman_outlined,
+                label: 'My home services',
+                onTap: () => context.push(AppRoutes.myHomeServices),
+              ),
+              _NavRow(
+                icon: Icons.settings_outlined,
+                label: 'Account settings',
+                onTap: () => context.push(AppRoutes.settings),
               ),
             ]),
-            const SizedBox(height: 12),
-            // Host promo
-            _Card(
-              onTap: () => context.push(AppRoutes.newListing),
-              child: Row(children: [
-                Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('List your place on HamroSpace',
-                            style: t.titleMedium),
-                        const SizedBox(height: 4),
-                        Text(
-                            'It\u2019s easy to start hosting and earn extra income.',
-                            style: t.bodyMedium),
-                      ]),
-                ),
-                const SizedBox(width: 12),
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                      color: p.primarySoft, shape: BoxShape.circle),
-                  child:
-                      Icon(Icons.add_home_outlined, color: p.primarySoftText),
-                ),
-              ]),
-            ),
-            const SizedBox(height: 20),
-            _Section(children: [
-              if ((profile?.role ?? user?.role) == UserRole.admin)
-                _Tile(
-                    icon: Icons.admin_panel_settings_outlined,
-                    label: 'Admin panel',
-                    onTap: () => context.push(AppRoutes.admin)),
-              _Tile(
-                  icon: Icons.bookmark_border_rounded,
-                  label: 'Saved places',
-                  onTap: () => context.push(AppRoutes.saved)),
-              _Tile(
-                  icon: Icons.inbox_outlined,
-                  label: 'Booking requests',
-                  onTap: () => context.push(AppRoutes.hostRequests)),
-              _Tile(
-                  icon: Icons.home_work_outlined,
-                  label: 'My listings',
-                  onTap: () => context.push(AppRoutes.host)),
-              _Tile(
-                  icon: Icons.settings_outlined,
-                  label: 'Account settings',
-                  onTap: () => context.push(AppRoutes.settings)),
-              _Tile(
+            const SizedBox(height: 16),
+            const _GroupTitle('Support'),
+            const SizedBox(height: 10),
+            _Group(children: [
+              _NavRow(
+                icon: Icons.help_outline_rounded,
+                label: 'Help centre',
+                onTap: () => context.push(AppRoutes.helpCentre),
+              ),
+              _NavRow(
+                icon: Icons.chat_bubble_outline_rounded,
+                label: 'Contact us',
+                onTap: () => context.push(AppRoutes.contactUs),
+              ),
+              _NavRow(
+                icon: Icons.bug_report_outlined,
+                label: 'Report an app issue',
+                onTap: () => _showAppReportSheet(context, ref),
+              ),
+              _NavRow(
                 icon: Icons.info_outline_rounded,
                 label: 'About HamroSpace',
-                onTap: () => showAboutDialog(
-                  context: context,
-                  applicationName: 'HamroSpace',
-                  applicationVersion: '0.1.0',
-                  applicationLegalese: 'Rent homes. Shop local.',
+                onTap: () => context.push(AppRoutes.about),
+              ),
+            ]),
+            const SizedBox(height: 20),
+            Center(
+              child: TextButton(
+                onPressed: () => _confirmLogout(context, ref),
+                style: TextButton.styleFrom(
+                  foregroundColor: p.muted,
+                  minimumSize: const Size(44, 44),
                 ),
+                child: const Text('Log out'),
               ),
-            ]),
-            const SizedBox(height: 12),
-            _Section(children: [
-              _Tile(
-                icon: Icons.logout_rounded,
-                label: 'Log out',
-                color: p.accent,
-                showChevron: false,
-                onTap: () => _confirmLogout(context, ref),
-              ),
-            ]),
+            ),
           ],
         ),
       ),
@@ -192,170 +324,164 @@ class ProfileScreen extends ConsumerWidget {
   }
 
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
-    final ok = await showDialog<bool>(
+    final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Log out?'),
-        content:
-            const Text('You will need to log in again to book or list places.'),
+        content: const Text('You will need to sign in again to access your account.'),
         actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Log out')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Log out'),
+          ),
         ],
       ),
     );
-    if (ok == true) await ref.read(authControllerProvider.notifier).logout();
+    if (yes == true && context.mounted) {
+      ref.read(authControllerProvider.notifier).logout();
+      context.go(AppRoutes.explore);
+    }
+  }
+
+  Future<void> _showAppReportSheet(BuildContext context, WidgetRef ref) {
+    const topics = <(String, String)>[
+      ('APP_CRASH_OR_FREEZE', 'App crashes or freezes'),
+      ('BOOKING_OR_PAYMENT_ISSUE', 'Booking or payment issue'),
+      ('MAP_OR_LOCATION_ISSUE', 'Map or location not working'),
+      ('NOTIFICATION_ISSUE', 'Notifications not arriving'),
+      ('LOGIN_OR_ACCOUNT_ISSUE', 'Login or account problem'),
+      ('UI_OR_DISPLAY_BUG', 'UI or display bug'),
+      ('OTHER', 'Other'),
+    ];
+    return ReportSheet.show(
+      context,
+      title: 'Report an app issue',
+      subtitle: 'Select what went wrong and add details if helpful.',
+      topics: topics,
+      onSubmit: (topic, message) => guard(
+        () => ref.read(apiClientProvider).post(
+              '/v1/reports/app',
+              body: {
+                'topic': topic,
+                if (message != null) 'message': message,
+                'platform': defaultTargetPlatform.name.toUpperCase(),
+              },
+              parse: (_) {},
+            ),
+      ),
+    );
   }
 }
 
-class _Card extends StatelessWidget {
-  const _Card({required this.child, this.onTap});
-  final Widget child;
-  final VoidCallback? onTap;
+class _GroupTitle extends StatelessWidget {
+  const _GroupTitle(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: context.palette.muted,
+            ),
+      ),
+    );
+  }
+}
 
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+  final List<Widget> children;
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     return Container(
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(AppRadii.card),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: p.line),
-        boxShadow: [
-          BoxShadow(color: p.shadow, blurRadius: 12, offset: const Offset(0, 2))
-        ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-            onTap: onTap,
-            child: Padding(padding: const EdgeInsets.all(16), child: child)),
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            children[i],
+            if (i != children.length - 1)
+              Divider(height: 1, indent: 72, endIndent: 16, color: p.line),
+          ],
+        ],
       ),
     );
   }
 }
 
-class _Shortcut extends StatelessWidget {
-  const _Shortcut(
-      {required this.icon,
-      required this.label,
-      required this.onTap,
-      this.badge = 0});
+class _NavRow extends StatelessWidget {
+  const _NavRow({required this.icon, required this.label, required this.onTap});
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final int badge;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return _Card(
-      onTap: onTap,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Badge(
-          isLabelVisible: badge > 0,
-          label: Text('$badge'),
-          backgroundColor: p.primary,
-          child: Icon(icon, size: 30, color: p.accent),
-        ),
-        const SizedBox(height: 12),
-        Text(label, style: Theme.of(context).textTheme.titleSmall),
-      ]),
-    );
-  }
-}
-
-class _VerifyEmailCard extends StatelessWidget {
-  const _VerifyEmailCard({required this.email});
-  final String email;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final t = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: p.primarySoft,
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: p.line),
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? const Color(0xFF23262E)
+                      : const Color(0xFFF0F1F4),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, size: 20, color: p.muted),
+              ),
+              const SizedBox(width: 16),
+              Expanded(child: Text(label, style: t.titleSmall)),
+              Icon(Icons.chevron_right_rounded, color: p.muted, size: 22),
+            ],
+          ),
+        ),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Verify your email', style: t.titleMedium),
-        const SizedBox(height: 4),
-        Text('Enter the code we sent to $email to book and list places.',
-            style: t.bodyMedium),
-        const SizedBox(height: 12),
-        AppButton(
-            label: 'Enter code',
-            onPressed: () => context.push(AppRoutes.verifyEmail)),
-      ]),
     );
   }
 }
 
-class _Section extends StatelessWidget {
-  const _Section({required this.children});
-  final List<Widget> children;
+class _Card extends StatelessWidget {
+  const _Card({required this.child, this.onTap, this.padding});
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Container(
-      decoration: BoxDecoration(
-        color: p.surface,
+    return Material(
+      color: p.surface,
+      borderRadius: BorderRadius.circular(AppRadii.card),
+      child: InkWell(
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: p.line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(children: [
-        for (var i = 0; i < children.length; i++) ...[
-          children[i],
-          if (i < children.length - 1)
-            Divider(height: 1, indent: 52, color: p.line),
-        ],
-      ]),
-    );
-  }
-}
-
-class _Tile extends StatelessWidget {
-  const _Tile(
-      {required this.icon,
-      required this.label,
-      required this.onTap,
-      this.color,
-      this.showChevron = true});
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final Color? color;
-  final bool showChevron;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final c = color ?? p.ink;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        child: Row(children: [
-          Icon(icon, color: c, size: 22),
-          const SizedBox(width: 14),
-          Expanded(
-              child: Text(label,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleSmall
-                      ?.copyWith(color: c, fontSize: 15))),
-          if (showChevron) Icon(Icons.chevron_right_rounded, color: p.muted),
-        ]),
+        onTap: onTap,
+        child: Container(
+          padding: padding ?? const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadii.card),
+            border: Border.all(color: p.line),
+          ),
+          child: child,
+        ),
       ),
     );
   }

@@ -32,6 +32,8 @@ class ListingModel {
       area: j['area'] as String?,
       latitude: asDouble(j['latitude']),
       longitude: asDouble(j['longitude']),
+      bookingMode: enumFromApiOrNull(BookingMode.values, j['bookingMode']),
+      negotiable: j['negotiable'] == true,
     );
   }
 
@@ -120,7 +122,54 @@ class ListingModel {
       createdAt: asDate(j['createdAt']),
       updatedAt: asDate(j['updatedAt']),
       rejectionReason: j['rejectionReason'] as String?,
+      bookingMode: enumFromApiOrNull(BookingMode.values, j['bookingMode']),
+      negotiable: j['negotiable'] == true,
+      isThirdPartyListing: _parseThirdParty(j),
+      contactInfo: _parseContactInfo(j),
     );
+  }
+
+  static bool? _parseThirdParty(Json j) {
+    if (j['isThirdPartyListing'] is bool) {
+      return j['isThirdPartyListing'] as bool;
+    }
+    final source = j['submissionSource'] as String?;
+    if (source != null && source.isNotEmpty) {
+      return source != 'HOST_DIRECT';
+    }
+    return null;
+  }
+
+  static ListingContactInfo? _parseContactInfo(Json j) {
+    final map = j['contactInfo'] is Map ? asJson(j['contactInfo']) : j;
+    final name = (map['name'] as String?)?.trim();
+    final phone = (map['phoneNumber'] as String?)?.trim();
+    final whatsapp = (map['whatsappNumber'] as String?)?.trim();
+    if ((name == null || name.isEmpty) &&
+        (phone == null || phone.isEmpty) &&
+        (whatsapp == null || whatsapp.isEmpty)) {
+      return null;
+    }
+    return ListingContactInfo(
+      name: (name == null || name.isEmpty) ? null : name,
+      phoneNumber: (phone == null || phone.isEmpty) ? null : phone,
+      whatsappNumber: (whatsapp == null || whatsapp.isEmpty) ? null : whatsapp,
+    );
+  }
+
+  static Map<String, dynamic>? _contactInfoToJson(ListingContactInfo? c) {
+    if (c == null || c.isEmpty) return null;
+    String? opt(String? s) {
+      final t = s?.trim();
+      return (t == null || t.isEmpty) ? null : t;
+    }
+
+    final map = cleanBody({
+      'name': opt(c.name),
+      'phoneNumber': opt(c.phoneNumber),
+      'whatsappNumber': opt(c.whatsappNumber),
+    });
+    return map.isEmpty ? null : map;
   }
 
   static Map<String, dynamic> createToJson(ListingCreateParams p) => cleanBody({
@@ -147,6 +196,10 @@ class ListingModel {
         'amenityIds': p.amenityIds,
         'area':
             (p.area == null || p.area!.trim().isEmpty) ? null : p.area!.trim(),
+        'bookingMode': p.bookingMode == null ? null : enumToApi(p.bookingMode!),
+        'negotiable': p.negotiable,
+        'isThirdPartyListing': p.isThirdPartyListing,
+        'contactInfo': _contactInfoToJson(p.contactInfo),
       });
 
   static Map<String, dynamic> updateToJson(ListingUpdateParams p) => cleanBody({
@@ -174,6 +227,10 @@ class ListingModel {
         'houseRules': p.houseRules,
         'amenityIds': p.amenityIds,
         'area': p.area,
+        'bookingMode': p.bookingMode == null ? null : enumToApi(p.bookingMode!),
+        'negotiable': p.negotiable,
+        'isThirdPartyListing': p.isThirdPartyListing,
+        'contactInfo': _contactInfoToJson(p.contactInfo),
       });
 
   /// ListingFilterRequest, flattened into query params.

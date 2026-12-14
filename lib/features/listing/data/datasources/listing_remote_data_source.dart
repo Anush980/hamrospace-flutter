@@ -122,4 +122,19 @@ class ListingRemoteDataSource {
         parse: (d) =>
             asList(asJson(d)['listingImages'], ListingModel.imageFromJson),
       );
+
+  Future<void> reportListing(
+    String listingId, {
+    required String reason,
+    String? message,
+  }) =>
+      _api.post(
+        '${ApiEndpoints.listing(listingId)}/report',
+        body: {
+          'reason': reason,
+          if (message != null && message.trim().isNotEmpty)
+            'message': message.trim(),
+        },
+        parse: ignoreData,
+      );
 }

@@ -15,7 +15,14 @@ import 'package:hamrospace/features/booking/presentation/screens/booking_success
 import 'package:hamrospace/features/booking/presentation/screens/checkout_screen.dart';
 import 'package:hamrospace/features/booking/presentation/screens/host_requests_screen.dart';
 import 'package:hamrospace/features/booking/presentation/screens/bookings_screen.dart';
+import 'package:hamrospace/core/storage/welcome_flag.dart';
 import 'package:hamrospace/features/activity/presentation/screens/activity_screen.dart';
+import 'package:hamrospace/features/home_service/domain/entities/home_service.dart';
+import 'package:hamrospace/features/home_service/presentation/screens/home_services_screen.dart';
+import 'package:hamrospace/features/home_service/presentation/screens/my_home_services_screen.dart';
+import 'package:hamrospace/features/home_service/presentation/screens/submit_home_service_screen.dart';
+import 'package:hamrospace/features/home_service/presentation/screens/home_service_detail_screen.dart';
+import 'package:hamrospace/features/home_service/presentation/screens/admin_home_services_screen.dart';
 import 'package:hamrospace/features/admin/presentation/screens/admin_screen.dart';
 import 'package:hamrospace/features/home/presentation/screens/home_screen.dart';
 import 'package:hamrospace/features/home/presentation/screens/home_shell.dart';
@@ -23,6 +30,10 @@ import 'package:hamrospace/features/profile/presentation/screens/account_setting
 import 'package:hamrospace/features/profile/presentation/screens/change_password_screen.dart';
 import 'package:hamrospace/features/profile/presentation/screens/edit_profile_screen.dart';
 import 'package:hamrospace/features/profile/presentation/screens/view_profile_screen.dart';
+import 'package:hamrospace/features/profile/presentation/screens/help_centre_screen.dart';
+import 'package:hamrospace/features/profile/presentation/screens/contact_us_screen.dart';
+import 'package:hamrospace/features/profile/presentation/screens/about_screen.dart';
+import 'package:hamrospace/features/profile/presentation/screens/legal_text_screen.dart';
 import 'package:hamrospace/features/search/presentation/screens/search_screen.dart';
 import 'package:hamrospace/features/listing/presentation/screens/add_listing_screen.dart';
 import 'package:hamrospace/features/listing/presentation/screens/edit_listing_screen.dart';
@@ -32,9 +43,11 @@ import 'package:hamrospace/features/review/presentation/screens/reviews_screen.d
 import 'package:hamrospace/features/saved/presentation/screens/saved_screen.dart';
 import 'package:hamrospace/features/listing/presentation/screens/listing_detail_screen.dart';
 import 'package:hamrospace/features/profile/presentation/screens/profile_screen.dart';
+import 'package:hamrospace/features/notification/presentation/screens/notifications_screen.dart';
 
 class AppRoutes {
   const AppRoutes._();
+  static const root = '/';
   static const splash = '/splash';
   static const welcome = '/welcome';
   static const login = '/login';
@@ -46,16 +59,28 @@ class AppRoutes {
   static const explore = '/home/feed'; // Home tab
   static const search = '/home/search';
   static const saved = '/saved'; // pushed from Home / Profile
+  static const homeServices = '/home-services';
+  static const homeServiceDetailPattern = '/home-services/:id';
+  static String homeServiceDetail(String id) => '/home-services/$id';
+  static const submitHomeService = '/home-services/submit';
+  static const myHomeServices = '/home-services/mine';
+  static const adminHomeServices = '/admin/home-services';
   static const bookingsTab = '/home/bookings';
   static const host = '/host/listings'; // My listings (opened from Profile)
   static const profile = '/home/profile';
 
   static const bookings = '/bookings';
   static const activity = '/activity';
+  static const notifications = '/notifications';
   static const viewProfile = '/profile/view';
   static const editProfile = '/profile/edit';
   static const settings = '/settings';
   static const changePassword = '/settings/password';
+  static const helpCentre = '/help';
+  static const contactUs = '/contact';
+  static const about = '/about';
+  static const terms = '/terms';
+  static const privacy = '/privacy';
   static const admin = '/admin';
   static const listingPattern = '/listing/:id';
   static const listingEditPattern = '/listing/:id/edit';
@@ -102,11 +127,12 @@ class AppRoutes {
       loc.startsWith('/host/') ||
       loc.startsWith('/booking/') ||
       (loc.startsWith('/listing/') && loc.endsWith('/book')) ||
-      loc == activity ||
       loc == saved ||
       loc == admin ||
+      loc.startsWith('/admin/') ||
       loc.startsWith('/profile/') ||
-      loc.startsWith(settings);
+      loc.startsWith(settings) ||
+      loc == submitHomeService;
 
   static String _withFrom(String path, String? from) =>
       (from == null || from.isEmpty)
@@ -127,6 +153,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: AppRoutes.splash,
     refreshListenable: refresh,
+    errorBuilder: (context, state) => const _NotFoundScreen(),
     redirect: (context, state) {
       final status = ref.read(authControllerProvider).status;
       final loc = state.matchedLocation;
@@ -136,9 +163,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       final authed = status == AuthStatus.authenticated;
 
+      if (loc == AppRoutes.root) return AppRoutes.splash;
+
       if (loc == AppRoutes.splash) {
-        // Logged out: offer login / sign up on every launch. It can be dismissed.
-        return authed ? AppRoutes.explore : AppRoutes.welcome;
+        if (authed) return AppRoutes.explore;
+        final seen = WelcomeFlag.isSeen(ref.read(sharedPreferencesProvider));
+        return seen ? AppRoutes.explore : AppRoutes.welcome;
       }
       if (authed && AppRoutes.authRoutes.contains(loc)) {
         // A logged-in user should never see welcome/login/register/forgot/reset.
@@ -157,6 +187,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
+      GoRoute(path: AppRoutes.root, redirect: (_, __) => AppRoutes.splash),
       GoRoute(path: AppRoutes.splash, builder: (_, __) => const SplashScreen()),
       GoRoute(
           path: AppRoutes.welcome, builder: (_, __) => const WelcomeScreen()),
@@ -228,6 +259,37 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: AppRoutes.activity, builder: (_, __) => const ActivityScreen()),
       GoRoute(
+          path: AppRoutes.notifications,
+          builder: (_, __) => const NotificationsScreen()),
+      GoRoute(
+        path: AppRoutes.homeServices,
+        builder: (_, state) => HomeServicesScreen(
+          initialCategoryId: state.uri.queryParameters['categoryId'],
+          initialCategoryName: state.uri.queryParameters['categoryName'],
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.submitHomeService,
+        builder: (_, state) => SubmitHomeServiceScreen(
+          existing: state.extra is HomeServiceProvider
+              ? state.extra as HomeServiceProvider
+              : null,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.myHomeServices,
+        builder: (_, __) => const MyHomeServicesScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.homeServiceDetailPattern,
+        builder: (_, state) =>
+            HomeServiceDetailScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: AppRoutes.adminHomeServices,
+        builder: (_, __) => const AdminHomeServicesScreen(),
+      ),
+      GoRoute(
           path: AppRoutes.viewProfile,
           builder: (_, __) => const ViewProfileScreen()),
       GoRoute(
@@ -239,6 +301,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: AppRoutes.changePassword,
           builder: (_, __) => const ChangePasswordScreen()),
+      GoRoute(
+          path: AppRoutes.helpCentre,
+          builder: (_, __) => const HelpCentreScreen()),
+      GoRoute(
+          path: AppRoutes.contactUs,
+          builder: (_, __) => const ContactUsScreen()),
+      GoRoute(
+          path: AppRoutes.about, builder: (_, __) => const AboutScreen()),
+      GoRoute(path: AppRoutes.terms, builder: (_, __) => const TermsScreen()),
+      GoRoute(
+          path: AppRoutes.privacy,
+          builder: (_, __) => const PrivacyPolicyScreen()),
       GoRoute(path: AppRoutes.admin, builder: (_, __) => const AdminScreen()),
       GoRoute(
         path: AppRoutes.mapPattern,
@@ -295,3 +369,102 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(router.dispose);
   return router;
 });
+
+class _NotFoundScreen extends StatelessWidget {
+  const _NotFoundScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final t = theme.textTheme;
+    final canGoBack = context.canPop();
+
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 132,
+                    height: 132,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
+                      border: Border.all(
+                          color: cs.outlineVariant.withValues(alpha: 0.5)),
+                    ),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Icon(Icons.map_outlined,
+                            size: 64,
+                            color: cs.onSurfaceVariant.withValues(alpha: 0.45)),
+                        Positioned(
+                          right: 30,
+                          bottom: 30,
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: cs.surface,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: cs.outlineVariant),
+                            ),
+                            child: Icon(Icons.question_mark_rounded,
+                                size: 18, color: cs.primary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  Text(
+                    'Page not found',
+                    style:
+                        t.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    "The page you're looking for doesn't exist or may have been moved.",
+                    style: t.bodyMedium
+                        ?.copyWith(color: cs.onSurfaceVariant, height: 1.5),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 28),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: FilledButton.icon(
+                      onPressed: () => context.go(AppRoutes.root),
+                      icon: const Icon(Icons.home_rounded, size: 20),
+                      label: const Text('Go Home'),
+                    ),
+                  ),
+                  if (canGoBack) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: OutlinedButton.icon(
+                        onPressed: () => context.pop(),
+                        icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                        label: const Text('Go Back'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

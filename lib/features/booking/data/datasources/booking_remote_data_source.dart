@@ -58,6 +58,17 @@ class BookingRemoteDataSource {
   Future<BookingDetail> accept(String id) =>
       _api.patch(ApiEndpoints.bookingAccept(id), parse: BookingModel.detailFromJson);
 
+  Future<BookingDetail> counterOffer(String id, num counterPrice) => _api.patch(
+        ApiEndpoints.bookingCounterOffer(id),
+        body: {'counterPrice': counterPrice},
+        parse: BookingModel.detailFromJson,
+      );
+
+  Future<BookingDetail> acceptCounterOffer(String id) => _api.patch(
+        ApiEndpoints.bookingAcceptCounter(id),
+        parse: BookingModel.detailFromJson,
+      );
+
   Future<BookingDetail> reject(String id, String reason) => _api.patch(
         ApiEndpoints.bookingReject(id),
         body: {'cancellationReason': reason},
@@ -66,4 +77,9 @@ class BookingRemoteDataSource {
 
   Future<BookingDetail> complete(String id) =>
       _api.patch(ApiEndpoints.bookingComplete(id), parse: BookingModel.detailFromJson);
+
+  Future<CancellationPreview> cancellationPreview(String id) => _api.get(
+        ApiEndpoints.bookingCancellationPreview(id),
+        parse: BookingModel.cancellationPreviewFromJson,
+      );
 }

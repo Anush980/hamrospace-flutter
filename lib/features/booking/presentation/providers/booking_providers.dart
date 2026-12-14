@@ -30,6 +30,10 @@ final verifyPaymentProvider = Provider((ref) => VerifyPayment(ref.watch(bookingR
 final getIncomingRequestsProvider =
     Provider((ref) => GetIncomingRequests(ref.watch(bookingRepositoryProvider)));
 final acceptBookingProvider = Provider((ref) => AcceptBooking(ref.watch(bookingRepositoryProvider)));
+final counterOfferBookingProvider =
+    Provider((ref) => CounterOfferBooking(ref.watch(bookingRepositoryProvider)));
+final acceptCounterOfferBookingProvider =
+    Provider((ref) => AcceptCounterOfferBooking(ref.watch(bookingRepositoryProvider)));
 final rejectBookingProvider = Provider((ref) => RejectBooking(ref.watch(bookingRepositoryProvider)));
 final completeBookingProvider = Provider((ref) => CompleteBooking(ref.watch(bookingRepositoryProvider)));
 final markNoShowProvider = Provider((ref) => MarkNoShow(ref.watch(bookingRepositoryProvider)));
@@ -75,3 +79,14 @@ class IncomingRequestsNotifier extends PagedNotifier<BookingSummary> {
 
 final incomingRequestsProvider =
     NotifierProvider<IncomingRequestsNotifier, PagedState<BookingSummary>>(IncomingRequestsNotifier.new);
+
+/// Incremented when bookings tab is tapped/re-tapped to trigger a refresh.
+final bookingsRefreshTickProvider = StateProvider<int>((ref) => 0);
+
+final cancellationPreviewProvider = FutureProvider.autoDispose.family<CancellationPreview, String>((ref, id) async {
+  final res = await ref.read(bookingRepositoryProvider).cancellationPreview(id);
+  return switch (res) {
+    Success(:final data) => data,
+    Err(:final failure) => throw failure,
+  };
+});

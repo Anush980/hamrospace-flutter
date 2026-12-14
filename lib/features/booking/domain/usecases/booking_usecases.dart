@@ -74,6 +74,19 @@ class AcceptBooking {
   Future<Result<BookingDetail>> call(String id) => _repo.accept(id);
 }
 
+class CounterOfferBooking {
+  const CounterOfferBooking(this._repo);
+  final BookingRepository _repo;
+  Future<Result<BookingDetail>> call(String id, num counterPrice) =>
+      _repo.counterOffer(id, counterPrice);
+}
+
+class AcceptCounterOfferBooking {
+  const AcceptCounterOfferBooking(this._repo);
+  final BookingRepository _repo;
+  Future<Result<BookingDetail>> call(String id) => _repo.acceptCounterOffer(id);
+}
+
 class RejectBooking {
   const RejectBooking(this._repo);
   final BookingRepository _repo;

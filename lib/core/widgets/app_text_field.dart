@@ -63,7 +63,7 @@ class _AppTextFieldState extends State<AppTextField> {
           maxLines: widget.isPassword ? 1 : widget.maxLines,
           validator: widget.validator,
           style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: p.ink),
-          cursorColor: p.accent,
+          cursorColor: p.ink,
           decoration: InputDecoration(
             hintText: widget.hint,
             errorText: widget.errorText,

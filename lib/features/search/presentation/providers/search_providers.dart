@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hamrospace/core/config/app_config.dart';
+import 'package:hamrospace/core/di/core_providers.dart';
 import 'package:hamrospace/core/error/failure.dart';
 import 'package:hamrospace/core/pagination/page_result.dart';
 import 'package:hamrospace/core/pagination/paged_notifier.dart';
@@ -26,6 +27,8 @@ class SearchFilterController extends Notifier<ListingFilter> {
 
   /// Clears every filter except the typed keyword.
   void clearFilters() => state = ListingFilter(keyword: state.keyword);
+
+  void reset() => state = ListingFilter.empty;
 }
 
 final searchFilterProvider =
@@ -37,10 +40,56 @@ class SearchSortController extends Notifier<SearchSort> {
   SearchSort build() => SearchSort.bestMatch;
 
   void setSort(SearchSort sort) => state = sort;
+
+  void reset() => state = SearchSort.bestMatch;
 }
 
 final searchSortProvider = NotifierProvider<SearchSortController, SearchSort>(
     SearchSortController.new);
+
+/// Bumped when the user re-taps the Search tab to return to the default screen.
+final searchResetTickProvider = StateProvider<int>((ref) => 0);
+
+const _kSearchHistoryKey = 'search_history';
+const _kSearchHistoryMax = 8;
+
+class SearchHistoryController extends Notifier<List<String>> {
+  @override
+  List<String> build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    return prefs.getStringList(_kSearchHistoryKey) ?? const [];
+  }
+
+  Future<void> add(String term) async {
+    final t = term.trim();
+    if (t.isEmpty) return;
+    final next = [
+      t,
+      ...state.where((e) => e.toLowerCase() != t.toLowerCase()),
+    ].take(_kSearchHistoryMax).toList();
+    state = next;
+    await ref
+        .read(sharedPreferencesProvider)
+        .setStringList(_kSearchHistoryKey, next);
+  }
+
+  Future<void> remove(String term) async {
+    final next = state.where((e) => e != term).toList();
+    state = next;
+    await ref
+        .read(sharedPreferencesProvider)
+        .setStringList(_kSearchHistoryKey, next);
+  }
+
+  Future<void> clear() async {
+    state = const [];
+    await ref.read(sharedPreferencesProvider).remove(_kSearchHistoryKey);
+  }
+}
+
+final searchHistoryProvider =
+    NotifierProvider<SearchHistoryController, List<String>>(
+        SearchHistoryController.new);
 
 /// The compact sort row under the Search / Map switch.
 enum SearchSort {
@@ -251,6 +300,12 @@ class MapSearchNotifier extends Notifier<MapSearchState> {
     _generation++;
     state = MapSearchState(
         radiusKm: state.radiusKm, center: state.center, address: state.address);
+  }
+
+  /// Full reset to the initial "no location / default search" state.
+  void reset() {
+    _generation++;
+    state = const MapSearchState();
   }
 
   void select(String? id) => state = id == null

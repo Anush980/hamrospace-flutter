@@ -106,9 +106,14 @@ class AppTheme {
         errorStyle: textTheme.bodySmall?.copyWith(color: p.error, fontSize: 12),
         border: border(p.inputBorder),
         enabledBorder: border(p.inputBorder),
-        focusedBorder: border(p.accent, 1.5),
+        focusedBorder: border(p.ink, 1.5),
         errorBorder: border(p.error),
         focusedErrorBorder: border(p.error, 1.5),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: p.ink,
+        selectionColor: p.ink.withValues(alpha: 0.18),
+        selectionHandleColor: p.ink,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(

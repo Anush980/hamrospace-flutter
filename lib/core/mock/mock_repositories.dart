@@ -117,7 +117,6 @@ class MockProfileRepository implements ProfileRepository {
         role: p.role,
         fullName: p.fullName,
         profileImageUrl: p.profileImageUrl,
-        preferredLanguage: p.preferredLanguage,
         uiTheme: p.uiTheme));
   }
 
@@ -130,11 +129,9 @@ class MockProfileRepository implements ProfileRepository {
         role: p.role,
         fullName: params.fullName ?? p.fullName,
         phoneNumber: params.phoneNumber ?? p.phoneNumber,
-        addressType: params.addressType ?? p.addressType,
         address: params.address ?? p.address,
         profileImageUrl: params.profileImageUrl ?? p.profileImageUrl,
         bio: params.bio ?? p.bio,
-        preferredLanguage: params.preferredLanguage ?? p.preferredLanguage,
         subscriptionType: p.subscriptionType,
         uiTheme: params.uiTheme ?? p.uiTheme,
         isEmailVerified: p.isEmailVerified,
@@ -381,6 +378,9 @@ class MockBookingRepository implements BookingRepository {
         id: b.id,
         listingId: b.listingId,
         listingTitle: b.listingTitle,
+        listingAddress: b.listingAddress,
+        listingLatitude: b.listingLatitude,
+        listingLongitude: b.listingLongitude,
         status: b.status,
         bookingFeeStatus: b.bookingFeeStatus,
         monthlyRent: b.monthlyRent,
@@ -389,6 +389,9 @@ class MockBookingRepository implements BookingRepository {
         checkedInAt: b.checkedInAt,
         createdAt: b.createdAt,
         paymentMethod: b.paymentMethod,
+        ownerName: b.ownerName,
+        ownerPhone: b.ownerPhone,
+        ownerWhatsapp: b.ownerWhatsapp,
         pricingType: b.pricingType,
         totalPrice: b.totalPrice,
         amountDueAtCheckIn: b.amountDueAtCheckIn,
@@ -420,6 +423,8 @@ class MockBookingRepository implements BookingRepository {
       listingId: params.listingId,
       listingTitle: listing?.title ?? 'Listing',
       listingAddress: listing?.address,
+      listingLatitude: listing?.latitude,
+      listingLongitude: listing?.longitude,
       monthlyRent: rent,
       bookingFeeAmount: fee,
       guestId: _s.currentUser?.email ?? 'guest',
@@ -542,6 +547,19 @@ class MockBookingRepository implements BookingRepository {
           ));
 
   @override
+  Future<Result<BookingDetail>> counterOffer(String id, num counterPrice) =>
+      _update(id, (b) => b);
+
+  @override
+  Future<Result<BookingDetail>> acceptCounterOffer(String id) => _update(
+      id,
+      (b) => b.copyWith(
+            status: BookingStatus.accepted,
+            acceptedAt: DateTime.now(),
+            paymentDueAt: DateTime.now().add(const Duration(hours: 24)),
+          ));
+
+  @override
   Future<Result<BookingDetail>> reject(String id, String reason) => _update(
       id,
       (b) => b.copyWith(
@@ -566,6 +584,19 @@ class MockBookingRepository implements BookingRepository {
   @override
   Future<Result<BookingDetail>> complete(String id) => _update(
       id, (b) => b.copyWith(status: BookingStatus.completed, canReview: true));
+
+  @override
+  Future<Result<CancellationPreview>> cancellationPreview(String id) async {
+    return const Success(CancellationPreview(
+      paidOnline: false,
+      paidAmount: 0,
+      guestRefundAmount: 0,
+      hostPayoutAmount: 0,
+      refundPercent: 0,
+      policyCode: 'NO_ONLINE_PAYMENT',
+      message: 'No online payment was made for this booking.',
+    ));
+  }
 }
 
 class MockReviewRepository implements ReviewRepository {
@@ -649,7 +680,6 @@ double _distKm(double lat1, double lon1, double lat2, double lon2) {
 
 double _deg(double d) => d * pi / 180;
 
-
 class MockNotificationRepository implements NotificationRepository {
   final List<AppNotification> _items = [
     AppNotification(
@@ -692,7 +722,9 @@ class MockNotificationRepository implements NotificationRepository {
   @override
   Future<Result<void>> markAsRead(String id) async {
     final i = _items.indexWhere((n) => n.id == id);
-    if (i >= 0) _items[i] = _items[i].copyWith(read: true, readAt: DateTime.now());
+    if (i >= 0) {
+      _items[i] = _items[i].copyWith(read: true, readAt: DateTime.now());
+    }
     return const Success(null);
   }
 

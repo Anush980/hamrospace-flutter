@@ -22,6 +22,12 @@ class AppConfig {
     defaultValue: true,
   );
 
+  /// Enable Khalti online payment flow. Set to false to use cash-on-door only.
+  static const bool khaltiEnabled = bool.fromEnvironment(
+    'KHALTI_ENABLED',
+    defaultValue: false,
+  );
+
   /// CARTO basemaps key (free): https://carto.com/basemaps/apikey
   /// Empty = the map uses plain OpenStreetMap tiles instead.
   static const String mapApiKey = String.fromEnvironment('MAP_API_KEY');

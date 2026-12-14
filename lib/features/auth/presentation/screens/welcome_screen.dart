@@ -1,18 +1,24 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hamrospace/core/di/core_providers.dart';
 import 'package:hamrospace/core/router/app_router.dart';
+import 'package:hamrospace/core/storage/welcome_flag.dart';
 import 'package:hamrospace/core/theme/app_palette.dart';
 import 'package:hamrospace/core/widgets/app_button.dart';
 import 'package:hamrospace/core/widgets/app_logo.dart';
 
 /// M2 Welcome.
-class WelcomeScreen extends StatelessWidget {
+class WelcomeScreen extends ConsumerWidget {
   const WelcomeScreen({super.key});
 
+  Future<void> _seen(WidgetRef ref) =>
+      WelcomeFlag.markSeen(ref.read(sharedPreferencesProvider));
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).textTheme;
     final p = context.palette;
     final height = MediaQuery.sizeOf(context).height;
@@ -54,7 +60,10 @@ class WelcomeScreen extends StatelessWidget {
                             foregroundColor: p.ink,
                           ),
                           icon: const Icon(Icons.close_rounded),
-                          onPressed: () => context.go(AppRoutes.explore),
+                          onPressed: () {
+                            _seen(ref);
+                            context.go(AppRoutes.explore);
+                          },
                         ),
                       ),
                     ),
@@ -86,18 +95,27 @@ class WelcomeScreen extends StatelessWidget {
                     const SizedBox(height: 24),
                     AppButton(
                       label: 'Get started',
-                      onPressed: () => context.push(AppRoutes.register),
+                      onPressed: () {
+                        _seen(ref);
+                        context.push(AppRoutes.register);
+                      },
                     ),
                     const SizedBox(height: 8),
                     AppButton(
                       label: 'I already have an account',
                       variant: AppButtonVariant.ghost,
-                      onPressed: () => context.push(AppRoutes.login),
+                      onPressed: () {
+                        _seen(ref);
+                        context.push(AppRoutes.login);
+                      },
                     ),
                     AppButton(
                       label: 'Browse places first',
                       variant: AppButtonVariant.ghost,
-                      onPressed: () => context.go(AppRoutes.explore),
+                      onPressed: () {
+                        _seen(ref);
+                        context.go(AppRoutes.explore);
+                      },
                     ),
                   ],
                 ),

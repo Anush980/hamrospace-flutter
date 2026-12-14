@@ -62,7 +62,10 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   /// Sign-up flow: go into the app. Opened from Profile: just go back.
   void _leave() {
     if (_signingUp) {
-      context.go(widget.from ?? AppRoutes.explore);
+      // Keep whatever was underneath (e.g. Home) so closing the destination
+      // returns there instead of leaving it as the only route.
+      final dest = widget.from ?? AppRoutes.explore;
+      context.canPop() ? context.pushReplacement(dest) : context.go(dest);
     } else if (context.canPop()) {
       context.pop();
     } else {

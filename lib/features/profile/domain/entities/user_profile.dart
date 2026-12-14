@@ -7,11 +7,12 @@ class UserProfile {
     required this.role,
     this.fullName,
     this.phoneNumber,
-    this.addressType,
+    this.whatsappNumber,
+    this.payoutKhaltiNumber,
+    this.payoutAccountDetails,
     this.address,
     this.profileImageUrl,
     this.bio,
-    this.preferredLanguage,
     this.subscriptionType,
     this.uiTheme,
     this.isEmailVerified = false,
@@ -24,19 +25,21 @@ class UserProfile {
   final UserRole role;
   final String? fullName;
   final String? phoneNumber;
-  final AddressType? addressType;
+  final String? whatsappNumber;
+  final String? payoutKhaltiNumber;
+  final String? payoutAccountDetails;
   final String? address;
   final String? profileImageUrl;
   final String? bio;
-  final AppLanguage? preferredLanguage;
   final SubscriptionType? subscriptionType;
   final UiTheme? uiTheme;
   final bool isEmailVerified;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
-  String get displayName =>
-      (fullName != null && fullName!.trim().isNotEmpty) ? fullName!.trim() : email;
+  String get displayName => (fullName != null && fullName!.trim().isNotEmpty)
+      ? fullName!.trim()
+      : email;
 
   String get initials {
     final parts = displayName.trim().split(RegExp(r'\s+'));
@@ -54,7 +57,6 @@ class UserProfileSummary {
     required this.role,
     this.fullName,
     this.profileImageUrl,
-    this.preferredLanguage,
     this.uiTheme,
   });
 
@@ -63,7 +65,6 @@ class UserProfileSummary {
   final UserRole role;
   final String? fullName;
   final String? profileImageUrl;
-  final AppLanguage? preferredLanguage;
   final UiTheme? uiTheme;
 }
 
@@ -72,20 +73,22 @@ class ProfileUpdateParams {
   const ProfileUpdateParams({
     this.fullName,
     this.phoneNumber,
-    this.addressType,
+    this.whatsappNumber,
+    this.payoutKhaltiNumber,
+    this.payoutAccountDetails,
     this.address,
     this.profileImageUrl,
     this.bio,
-    this.preferredLanguage,
     this.uiTheme,
   });
 
   final String? fullName;
   final String? phoneNumber;
-  final AddressType? addressType;
+  final String? whatsappNumber;
+  final String? payoutKhaltiNumber;
+  final String? payoutAccountDetails;
   final String? address;
   final String? profileImageUrl;
   final String? bio;
-  final AppLanguage? preferredLanguage;
   final UiTheme? uiTheme;
 }

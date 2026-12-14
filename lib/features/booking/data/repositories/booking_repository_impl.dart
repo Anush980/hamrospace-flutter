@@ -49,8 +49,20 @@ class BookingRepositoryImpl implements BookingRepository {
   Future<Result<BookingDetail>> accept(String id) => guard(() => _remote.accept(id));
 
   @override
+  Future<Result<BookingDetail>> counterOffer(String id, num counterPrice) =>
+      guard(() => _remote.counterOffer(id, counterPrice));
+
+  @override
+  Future<Result<BookingDetail>> acceptCounterOffer(String id) =>
+      guard(() => _remote.acceptCounterOffer(id));
+
+  @override
   Future<Result<BookingDetail>> reject(String id, String reason) => guard(() => _remote.reject(id, reason));
 
   @override
   Future<Result<BookingDetail>> complete(String id) => guard(() => _remote.complete(id));
+
+  @override
+  Future<Result<CancellationPreview>> cancellationPreview(String id) =>
+      guard(() => _remote.cancellationPreview(id));
 }

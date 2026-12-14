@@ -2,17 +2,23 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hamrospace/core/di/core_providers.dart';
 import 'package:hamrospace/core/error/failure.dart';
+import 'package:hamrospace/core/pagination/page_result.dart';
 import 'package:hamrospace/core/result/result.dart';
 import 'package:hamrospace/core/router/app_router.dart';
 import 'package:hamrospace/core/theme/app_palette.dart';
 import 'package:hamrospace/core/utils/formatters.dart';
 import 'package:hamrospace/core/utils/media_url.dart';
 import 'package:hamrospace/core/widgets/app_button.dart';
-import 'package:hamrospace/core/widgets/rating_stars.dart';
+import 'package:hamrospace/core/widgets/report_sheet.dart';
 import 'package:hamrospace/core/widgets/state_views.dart';
 import 'package:hamrospace/features/amenity/domain/entities/amenity.dart';
 import 'package:hamrospace/features/auth/presentation/providers/auth_controller.dart';
+import 'package:hamrospace/features/booking/domain/entities/booking_enums.dart';
+import 'package:hamrospace/features/booking/presentation/providers/booking_providers.dart';
+import 'package:hamrospace/features/home/presentation/widgets/nearby_card.dart';
+import 'package:hamrospace/features/listing/data/datasources/listing_remote_data_source.dart';
 import 'package:hamrospace/features/listing/domain/entities/listing.dart';
 import 'package:hamrospace/features/listing/domain/entities/listing_enums.dart';
 import 'package:hamrospace/features/listing/presentation/providers/listing_providers.dart';
@@ -20,8 +26,11 @@ import 'package:hamrospace/features/listing/presentation/screens/listing_photo_v
 import 'package:hamrospace/features/listing/presentation/util/listing_owner.dart';
 import 'package:hamrospace/features/listing/presentation/widgets/amenity_icons.dart';
 import 'package:hamrospace/features/listing/presentation/widgets/location_card.dart';
+import 'package:hamrospace/features/recommendation/domain/entities/recommendation.dart';
+import 'package:hamrospace/features/recommendation/presentation/providers/recommendation_providers.dart';
 import 'package:hamrospace/features/review/presentation/providers/review_providers.dart';
 import 'package:hamrospace/features/review/presentation/widgets/review_card.dart';
+import 'package:hamrospace/features/review/presentation/widgets/review_sheet.dart';
 import 'package:hamrospace/features/saved/presentation/providers/saved_providers.dart';
 
 /// Public listing page. Guests see the area only; the exact address unlocks after a booking is
@@ -35,9 +44,34 @@ class ListingDetailScreen extends ConsumerWidget {
     final async = ref.watch(listingDetailProvider(id));
     return Scaffold(
       body: async.when(
-        loading: () => Scaffold(appBar: AppBar(), body: const LoadingView()),
+        loading: () => Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_rounded),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go(AppRoutes.explore);
+                }
+              },
+            ),
+          ),
+          body: const LoadingView(),
+        ),
         error: (e, _) => Scaffold(
-          appBar: AppBar(),
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_rounded),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go(AppRoutes.explore);
+                }
+              },
+            ),
+          ),
           body: ErrorView(
             failure: e is Failure
                 ? e
@@ -58,6 +92,7 @@ class _Page extends ConsumerWidget {
   final ListingDetail listing;
 
   void _reserve(BuildContext context, WidgetRef ref) {
+    if (!listing.isBookable) return;
     final auth = ref.read(authControllerProvider);
     if (isListingOwner(listing, auth.user?.email)) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -97,11 +132,13 @@ class _Page extends ConsumerWidget {
       if (l.bathrooms != null)
         (Icons.bathtub_outlined, _trim(l.bathrooms!), 'Bath'),
       if (l.maxGuests != null)
-        (Icons.group_outlined, '${l.maxGuests}', 'Guests'),
+        (
+          Icons.group_outlined,
+          '${l.maxGuests}',
+          l.maxGuests == 1 ? 'Guest' : 'Guests'
+        ),
       if (l.areaSqFt != null)
         (Icons.square_foot_rounded, formatNumber(l.areaSqFt!), 'sq ft'),
-      if (l.beds != null)
-        (Icons.single_bed_outlined, '${l.beds}', l.beds == 1 ? 'Bed' : 'Beds'),
     ];
 
     Widget circle(IconData icon, VoidCallback onTap,
@@ -109,29 +146,62 @@ class _Page extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.all(6),
           child: Material(
-            color: p.surface,
-            elevation: 2,
+            color: Colors.black45,
             shape: const CircleBorder(),
-            child: IconButton(
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: IconButton(
                 tooltip: tip,
-                icon: Icon(icon, color: color ?? p.ink, size: 22),
-                onPressed: onTap),
+                icon: Icon(icon, color: color ?? Colors.white, size: 22),
+                onPressed: onTap,
+              ),
+            ),
           ),
         );
 
-    return Column(children: [
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.go(AppRoutes.explore);
+        }
+      },
+      child: Column(children: [
       Expanded(
         child: CustomScrollView(slivers: [
           SliverAppBar(
             pinned: true,
-            expandedHeight: 320,
+            expandedHeight: 300,
             automaticallyImplyLeading: false,
             leadingWidth: 64,
             backgroundColor: p.canvas,
             surfaceTintColor: Colors.transparent,
-            leading: circle(Icons.arrow_back_rounded, () => context.pop(),
-                tip: 'Back'),
+            leading: circle(Icons.arrow_back_rounded, () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go(AppRoutes.explore);
+              }
+            }, tip: 'Back'),
             actions: [
+              if (!isOwner)
+                circle(
+                  Icons.flag_outlined,
+                  () {
+                    if (!authed) {
+                      context
+                          .push(AppRoutes.loginWith(AppRoutes.listing(l.id)));
+                      return;
+                    }
+                    _ReportListingSheet.show(context, ref, l);
+                  },
+                  color: Colors.white,
+                  tip: 'Report listing',
+                ),
               if (!isOwner)
                 circle(
                   saved
@@ -152,7 +222,7 @@ class _Page extends ConsumerWidget {
                       );
                     }
                   },
-                  color: saved ? p.ink : null,
+                  color: Colors.white,
                   tip: saved ? 'Remove from saved' : 'Save',
                 ),
               if (!isOwner) const SizedBox(width: 6),
@@ -162,13 +232,13 @@ class _Page extends ConsumerWidget {
                     _Gallery(images: l.images, coverUrl: l.coverImageUrl)),
             // The rounded sheet top that overlaps the photo
             bottom: PreferredSize(
-              preferredSize: const Size.fromHeight(22),
+              preferredSize: const Size.fromHeight(24),
               child: Container(
-                height: 22,
+                height: 24,
                 decoration: BoxDecoration(
                   color: p.canvas,
                   borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(26)),
+                      const BorderRadius.vertical(top: Radius.circular(24)),
                 ),
               ),
             ),
@@ -183,6 +253,8 @@ class _Page extends ConsumerWidget {
                       if (isOwner) const AppTag('Your listing'),
                       if (l.verified)
                         const AppTag('Verified host', verified: true),
+                      if (l.negotiable)
+                        const AppTag('Negotiable', verified: true),
                       AppTag(l.propertyType.label),
                       AppTag(l.roomType.label),
                     ]),
@@ -193,54 +265,63 @@ class _Page extends ConsumerWidget {
                       Text(l.tagline!, style: t.bodyLarge),
                     ],
                     const SizedBox(height: 12),
-                    Row(children: [
-                      Icon(Icons.place_outlined, size: 18, color: p.muted),
-                      const SizedBox(width: 4),
-                      Expanded(child: Text(l.displayArea, style: t.bodyMedium)),
-                    ]),
-                    const SizedBox(height: 8),
                     InkWell(
                       onTap: hasRating
                           ? () => context.push(AppRoutes.reviews(l.id))
                           : null,
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        if (hasRating) ...[
-                          RatingStars(rating: l.averageRating!, size: 16),
-                          const SizedBox(width: 6),
-                          Text(l.averageRating!.toStringAsFixed(1),
-                              style: t.titleSmall),
-                          Text(
-                              '  \u00b7  ${l.reviewCount} review${l.reviewCount == 1 ? '' : 's'}',
-                              style: t.bodyMedium?.copyWith(
-                                  decoration: TextDecoration.underline)),
-                        ] else
-                          Text('No reviews yet', style: t.bodyMedium),
-                      ]),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Icon(Icons.place_outlined, size: 18, color: p.muted),
+                          const SizedBox(width: 4),
+                          Text(l.displayArea, style: t.bodyMedium),
+                          if (hasRating) ...[
+                            Text('  ·  ',
+                                style: t.bodyMedium?.copyWith(color: p.muted)),
+                            Icon(Icons.star_rounded, size: 16, color: p.star),
+                            const SizedBox(width: 4),
+                            Text(
+                              l.averageRating!.toStringAsFixed(1),
+                              style: t.titleSmall,
+                            ),
+                            Text(
+                              ' (${l.reviewCount} ${l.reviewCount == 1 ? 'review' : 'reviews'})',
+                              style: t.bodyMedium,
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                     if (isOwner && !l.active) ...[
                       const SizedBox(height: 14),
                       const ErrorBanner(
                           'This listing is paused. It is hidden from search until you activate it.'),
                     ],
-                    if (!l.available) ...[
+                    if (!l.isBookable && !(isOwner && !l.active)) ...[
                       const SizedBox(height: 14),
-                      const ErrorBanner(
-                          'This place is not available right now.'),
+                      ErrorBanner(
+                        l.status == ListingStatus.rented
+                            ? 'This place has already been rented.'
+                            : 'This place is not available for booking right now.',
+                      ),
                     ],
                     if (facts.isNotEmpty) ...[
                       const SizedBox(height: 20),
-                      SizedBox(
-                        height: 84,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: facts.length,
-                          separatorBuilder: (_, __) =>
+                      Row(
+                        children: [
+                          for (var i = 0; i < facts.take(4).length; i++) ...[
+                            Expanded(
+                              child: _FactCard(
+                                icon: facts[i].$1,
+                                value: facts[i].$2,
+                                label: facts[i].$3,
+                              ),
+                            ),
+                            if (i != facts.take(4).length - 1)
                               const SizedBox(width: 10),
-                          itemBuilder: (_, i) => _FactCard(
-                              icon: facts[i].$1,
-                              value: facts[i].$2,
-                              label: facts[i].$3),
-                        ),
+                          ],
+                        ],
                       ),
                     ],
                     const _Divider(),
@@ -272,7 +353,8 @@ class _Page extends ConsumerWidget {
                       _InfoRow(
                           icon: Icons.schedule_rounded,
                           label: 'Minimum stay',
-                          value: '${l.minStayMonths} months'),
+                          value:
+                              '${l.minStayMonths} ${l.minStayMonths == 1 ? 'month' : 'months'}'),
                     if (l.amenities.isNotEmpty) ...[
                       const _Divider(),
                       Text('What this place offers', style: t.titleLarge),
@@ -313,6 +395,9 @@ class _Page extends ConsumerWidget {
                   ]),
             ),
           ),
+          SliverToBoxAdapter(
+            child: _RecommendedListingsSection(listing: l),
+          ),
         ]),
       ),
       Container(
@@ -328,32 +413,99 @@ class _Page extends ConsumerWidget {
           top: false,
           child: isOwner
               ? _OwnerBar(listing: l)
-              : Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                  child: Row(children: [
-                    Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(formatRs(l.rent), style: t.titleLarge),
-                          Text(l.pricingType.unit, style: t.bodySmall),
+              : () {
+                  final activeBooking = authed
+                      ? ref.watch(myBookingsProvider).items.where((b) =>
+                          b.listingId == l.id &&
+                          const {
+                            BookingStatus.requested,
+                            BookingStatus.accepted,
+                            BookingStatus.paid,
+                            BookingStatus.pending,
+                            BookingStatus.confirmed,
+                            BookingStatus.checkedIn,
+                          }.contains(b.status)).firstOrNull
+                      : null;
+                  final unavailableNote = l.status == ListingStatus.rented
+                      ? 'This place has already been rented.'
+                      : 'This place is not available for booking right now.';
+                  final note = activeBooking != null
+                      ? (activeBooking.status == BookingStatus.requested
+                          ? 'You already have a request for this listing.'
+                          : 'You already have an active booking for this listing.')
+                      : !l.isBookable
+                          ? unavailableNote
+                          : (l.bookingMode == BookingMode.direct
+                              ? 'Direct booking: contact shared instantly. Call host to confirm${l.negotiable ? ' or negotiate price.' : '.'}'
+                              : 'Contact details are shared after booking${l.negotiable ? ' (price negotiable).' : '.'}');
+
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(children: [
+                          Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(formatRs(l.rent), style: t.titleLarge),
+                                  Text(l.pricingType.unit, style: t.bodySmall),
+                                ]),
+                          ),
+                          const SizedBox(width: 20),
+                          if (activeBooking != null)
+                            Expanded(
+                              child: AppButton(
+                                label: activeBooking.status == BookingStatus.requested
+                                    ? 'View request'
+                                    : 'View booking',
+                                onPressed: () =>
+                                    context.push(AppRoutes.booking(activeBooking.id)),
+                              ),
+                            )
+                          else if (l.isBookable)
+                            Expanded(
+                              child: AppButton(
+                                label: l.bookingMode == BookingMode.direct
+                                    ? 'Book now'
+                                    : 'Request to book',
+                                onPressed: () => _reserve(context, ref),
+                              ),
+                            )
+                          else
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: p.surfaceAlt,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: p.line),
+                              ),
+                              child: Text(
+                                l.status == ListingStatus.rented
+                                    ? 'Rented'
+                                    : 'Not available',
+                                style: t.labelMedium?.copyWith(color: p.muted),
+                              ),
+                            ),
                         ]),
-                    const SizedBox(width: 20),
-                    Expanded(
-                      child: AppButton(
-                        label: !l.available
-                            ? 'Not available'
-                            : (authed ? 'Reserve' : 'Log in to reserve'),
-                        onPressed:
-                            l.available ? () => _reserve(context, ref) : null,
-                      ),
+                        const SizedBox(height: 8),
+                        Text(
+                          note,
+                          style: t.bodySmall?.copyWith(color: p.muted),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
                     ),
-                  ]),
-                ),
+                  );
+                }(),
         ),
       ),
-    ]);
-  }
+    ]),
+  );
+}
 
   static String _trim(double v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toString();
@@ -393,6 +545,28 @@ class _OwnerBarState extends ConsumerState<_OwnerBar> {
         _snack(data.active
             ? 'Listing activated. It is visible in search again.'
             : 'Listing paused. It is hidden from search.');
+      case Err(:final failure):
+        _snack(failure.displayMessage);
+    }
+  }
+
+  Future<void> _toggleAvailable() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final next = !widget.listing.available;
+    final result = await ref.read(updateListingProvider)(
+      widget.listing.id,
+      ListingUpdateParams(available: next),
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    switch (result) {
+      case Success(:final data):
+        ref.invalidate(listingDetailProvider(widget.listing.id));
+        ref.invalidate(myListingsProvider);
+        _snack(data.available
+            ? 'Listing marked as available.'
+            : 'Listing marked as unavailable. Still visible in search, but booking is disabled.');
       case Err(:final failure):
         _snack(failure.displayMessage);
     }
@@ -447,10 +621,12 @@ class _OwnerBarState extends ConsumerState<_OwnerBar> {
               Text(formatRs(l.rent), style: t.titleLarge),
               Text(
                 l.active
-                    ? 'Your listing \u00b7 Live'
+                    ? (l.available
+                        ? 'Your listing \u00b7 Live'
+                        : 'Your listing \u00b7 Unavailable')
                     : 'Your listing \u00b7 Paused',
-                style:
-                    t.bodySmall?.copyWith(color: l.active ? p.muted : p.error),
+                style: t.bodySmall?.copyWith(
+                    color: (l.active && l.available) ? p.muted : p.error),
               ),
             ]),
         const SizedBox(width: 20),
@@ -467,6 +643,8 @@ class _OwnerBarState extends ConsumerState<_OwnerBar> {
           icon: const Icon(Icons.more_vert_rounded),
           onSelected: (value) {
             switch (value) {
+              case 'toggle_available':
+                _toggleAvailable();
               case 'toggle':
                 _toggle();
               case 'delete':
@@ -474,6 +652,10 @@ class _OwnerBarState extends ConsumerState<_OwnerBar> {
             }
           },
           itemBuilder: (_) => [
+            PopupMenuItem(
+              value: 'toggle_available',
+              child: Text(l.available ? 'Mark unavailable' : 'Mark available'),
+            ),
             PopupMenuItem(
               value: 'toggle',
               child: Text(l.active ? 'Pause listing' : 'Activate listing'),
@@ -507,26 +689,27 @@ class _FactCard extends StatelessWidget {
     final p = context.palette;
     final t = Theme.of(context).textTheme;
     return Container(
-      width: 92,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
       decoration: BoxDecoration(
         color: p.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: p.line),
       ),
       child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Icon(icon, size: 22, color: p.accent),
-            Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: value, style: t.titleSmall),
-                  TextSpan(text: ' $label', style: t.bodySmall),
-                ]),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis),
-          ]),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: p.muted),
+          const SizedBox(height: 10),
+          Text(value, style: t.titleMedium),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: t.bodySmall?.copyWith(fontSize: 11, color: p.muted),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -642,28 +825,40 @@ class _Amenities extends StatelessWidget {
   Widget _item(BuildContext context, Amenity a) {
     final p = context.palette;
     return Row(children: [
-      Icon(amenityIcon(a.name, a.iconUrl), size: 22, color: p.ink),
-      const SizedBox(width: 12),
+      Icon(amenityIcon(a.name, a.iconUrl), size: 20, color: p.muted),
+      const SizedBox(width: 10),
       Expanded(
-          child: Text(a.name,
-              style: Theme.of(context).textTheme.bodyLarge,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis)),
+        child: Text(
+          a.name,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: p.ink),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
     ]);
   }
 
   @override
   Widget build(BuildContext context) {
-    const preview = 6;
+    const preview = 8;
     final shown = amenities.take(preview).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      for (final a in shown)
-        Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: _item(context, a)),
-      if (amenities.length > preview)
+      GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: shown.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          mainAxisSpacing: 14,
+          crossAxisSpacing: 12,
+          mainAxisExtent: 24,
+        ),
+        itemBuilder: (context, i) => _item(context, shown[i]),
+      ),
+      if (amenities.length > preview) ...[
+        const SizedBox(height: 12),
         AppButton(
-          label: 'Show all ${amenities.length} amenities',
+          label: 'Show all',
           variant: AppButtonVariant.secondary,
           onPressed: () => showModalBottomSheet<void>(
             context: context,
@@ -678,12 +873,14 @@ class _Amenities extends StatelessWidget {
                 const SizedBox(height: 16),
                 for (final a in amenities)
                   Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: _item(ctx, a)),
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: _item(ctx, a),
+                  ),
               ],
             ),
           ),
         ),
+      ],
     ]);
   }
 }
@@ -764,14 +961,14 @@ class _GalleryState extends State<_Gallery> {
           ),
         ),
       ),
-      if (urls.length > 1)
+      if (urls.isNotEmpty)
         Positioned(
           right: 14,
           bottom: 36,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: p.ink.withValues(alpha: 0.85),
+              color: Colors.black54,
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
@@ -779,7 +976,7 @@ class _GalleryState extends State<_Gallery> {
               style: Theme.of(context)
                   .textTheme
                   .labelMedium
-                  ?.copyWith(fontSize: 12, color: p.canvas),
+                  ?.copyWith(fontSize: 12, color: Colors.white),
             ),
           ),
         ),
@@ -796,6 +993,21 @@ class _ReviewsSection extends ConsumerWidget {
     final t = Theme.of(context).textTheme;
     final async = ref.watch(listingReviewsProvider(listing.id));
     final avg = listing.averageRating;
+    final auth = ref.watch(authControllerProvider);
+    final checkedInBooking = auth.status == AuthStatus.authenticated
+        ? ref
+            .watch(myBookingsProvider)
+            .items
+            .where((b) =>
+                b.listingId == listing.id &&
+                (b.status == BookingStatus.checkedIn ||
+                    b.status == BookingStatus.completed))
+            .firstOrNull
+        : null;
+    final canWriteReview = checkedInBooking != null &&
+        (ref.watch(bookingDetailProvider(checkedInBooking.id)).valueOrNull
+                ?.canReview ??
+            true);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
@@ -822,21 +1034,54 @@ class _ReviewsSection extends ConsumerWidget {
               child: const Text('Retry')),
         ]),
         data: (reviews) {
+          final writeButton = canWriteReview
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: AppButton(
+                    label: 'Leave a review',
+                    icon: Icons.rate_review_outlined,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: () async {
+                      final submitted = await ReviewSheet.show(
+                        context,
+                        bookingId: checkedInBooking.id,
+                        listingId: listing.id,
+                        listingTitle: listing.title,
+                      );
+                      if (submitted == true) {
+                        ref.invalidate(listingReviewsProvider(listing.id));
+                        ref.invalidate(listingDetailProvider(listing.id));
+                        ref.invalidate(bookingDetailProvider(checkedInBooking.id));
+                      }
+                    },
+                  ),
+                )
+              : null;
+
           if (reviews.isEmpty) {
-            return Text('No reviews yet. Guests can review after their stay.',
-                style: t.bodyMedium);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'No reviews yet. Guests can review once checked in.',
+                  style: t.bodyMedium,
+                ),
+                if (writeButton != null) writeButton,
+              ],
+            );
           }
+          final preview = reviews.take(3).toList();
           return Column(children: [
-            for (final r in reviews.take(3))
+            for (final r in preview)
               Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: ReviewCard(review: r)),
-            if (reviews.length > 3)
-              AppButton(
-                label: 'See all ${reviews.length} reviews',
-                variant: AppButtonVariant.secondary,
-                onPressed: () => context.push(AppRoutes.reviews(listing.id)),
-              ),
+            AppButton(
+              label: 'See all reviews',
+              variant: AppButtonVariant.secondary,
+              onPressed: () => context.push(AppRoutes.reviews(listing.id)),
+            ),
+            if (writeButton != null) writeButton,
           ]);
         },
       ),
@@ -867,6 +1112,203 @@ class _NoMapCard extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium),
         ),
       ]),
+    );
+  }
+}
+
+class _ReportListingSheet {
+  static const _reasons = <(String code, String label)>[
+    ('LISTING_MISMATCH', 'Listing doesn\u2019t match photos or details'),
+    ('UNFRIENDLY_BEHAVIOUR', 'Unfriendly or rude behaviour'),
+    ('MISLEADING_PRICE', 'Misleading price or hidden fees'),
+    ('FAKE_OR_SCAM', 'Fake listing or scam'),
+    ('UNAVAILABLE_OR_RENTED', 'Already rented / unavailable'),
+    ('INAPPROPRIATE_CONTENT', 'Inappropriate content'),
+    ('OTHER', 'Other'),
+  ];
+
+  static Future<void> show(
+    BuildContext context,
+    WidgetRef ref,
+    ListingDetail listing,
+  ) {
+    return ReportSheet.show(
+      context,
+      title: 'Report listing',
+      subtitle: listing.title,
+      topics: _reasons,
+      successMessage:
+          'Report submitted. Thank you for keeping HamroSpace safe.',
+      onSubmit: (reason, message) => guard(
+        () => ListingRemoteDataSource(
+          ref.read(apiClientProvider),
+          ref.read(presignedUploaderProvider),
+        ).reportListing(listing.id, reason: reason, message: message),
+      ),
+    );
+  }
+}
+
+typedef _RecommendedKey = ({
+  String id,
+  double? lat,
+  double? lng,
+  PropertyType propertyType,
+});
+
+final _recommendedForListingProvider = FutureProvider.autoDispose
+    .family<List<ListingSummary>, _RecommendedKey>((ref, args) async {
+  final getRecs = ref.watch(getHomeRecommendationsProvider);
+  final hasLoc = args.lat != null &&
+      args.lng != null &&
+      (args.lat != 0 || args.lng != 0);
+
+  if (hasLoc) {
+    final nearby = await getRecs(
+      mode: RecommendationMode.nearest,
+      filter: ListingFilter(latitude: args.lat, longitude: args.lng),
+      page: const PageRequest(page: 0, size: 12),
+    );
+    final items = nearby.fold(
+      (_) => const <ListingSummary>[],
+      (p) => p.items.where((e) => e.id != args.id).toList(),
+    );
+    if (items.isNotEmpty) return items;
+  }
+
+  final similar = await getRecs(
+    mode: RecommendationMode.bestMatch,
+    filter: ListingFilter(propertyType: args.propertyType),
+    page: const PageRequest(page: 0, size: 12),
+  );
+  final similarItems = similar.fold(
+    (_) => const <ListingSummary>[],
+    (p) => p.items.where((e) => e.id != args.id).toList(),
+  );
+  if (similarItems.isNotEmpty) return similarItems;
+
+  final fallback = await getRecs(
+    mode: RecommendationMode.bestMatch,
+    page: const PageRequest(page: 0, size: 12),
+  );
+  return fallback.fold(
+    (_) => const <ListingSummary>[],
+    (p) => p.items.where((e) => e.id != args.id).toList(),
+  );
+});
+
+class _RecommendedListingsSection extends ConsumerWidget {
+  const _RecommendedListingsSection({required this.listing});
+  final ListingDetail listing;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(_recommendedForListingProvider((
+      id: listing.id,
+      lat: listing.hasLocation ? listing.latitude : null,
+      lng: listing.hasLocation ? listing.longitude : null,
+      propertyType: listing.propertyType,
+    )));
+
+    return async.when(
+      loading: () => Padding(
+        padding: const EdgeInsets.only(bottom: 36),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20),
+              child: _Divider(),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Text(
+                listing.hasLocation
+                    ? 'Nearby & recommended'
+                    : 'Recommended places',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            SizedBox(
+              height: 270,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    Container(
+                      width: 290,
+                      margin: const EdgeInsets.only(right: 14),
+                      decoration: BoxDecoration(
+                        color: context.palette.placeholder,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      error: (_, __) => const SizedBox.shrink(),
+      data: (items) {
+        if (items.isEmpty) return const SizedBox.shrink();
+        final t = Theme.of(context).textTheme;
+        final p = context.palette;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 36),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20),
+                child: _Divider(),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        listing.hasLocation
+                            ? 'Nearby & recommended'
+                            : 'Recommended places',
+                        style: t.titleLarge,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => context.go(AppRoutes.search),
+                      child: const Text('Explore all'),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+                child: Text(
+                  listing.hasLocation
+                      ? 'Other places around ${listing.displayArea}'
+                      : 'Similar ${listing.propertyType.label.toLowerCase()}s you might like',
+                  style: t.bodySmall?.copyWith(color: p.muted),
+                ),
+              ),
+              SizedBox(
+                height: 270,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 14),
+                  itemBuilder: (_, i) => NearbyCard(
+                    listing: items[i],
+                    onTap: () => context.push(AppRoutes.listing(items[i].id)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

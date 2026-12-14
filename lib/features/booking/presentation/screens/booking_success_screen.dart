@@ -7,6 +7,7 @@ import 'package:hamrospace/core/theme/app_theme.dart';
 import 'package:hamrospace/core/utils/formatters.dart';
 import 'package:hamrospace/core/widgets/app_button.dart';
 import 'package:hamrospace/features/booking/presentation/providers/booking_providers.dart';
+import 'package:hamrospace/features/booking/domain/entities/booking_enums.dart';
 
 /// Shown after a booking request is sent.
 class BookingSuccessScreen extends ConsumerWidget {
@@ -18,6 +19,7 @@ class BookingSuccessScreen extends ConsumerWidget {
     final p = context.palette;
     final t = Theme.of(context).textTheme;
     final booking = ref.watch(bookingDetailProvider(bookingId)).valueOrNull;
+    final isConfirmed = booking?.status == BookingStatus.confirmed || booking?.status == BookingStatus.paid;
 
     Widget step(IconData icon, String title, String text) => Padding(
           padding: const EdgeInsets.only(bottom: 16),
@@ -25,8 +27,8 @@ class BookingSuccessScreen extends ConsumerWidget {
             Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(color: p.primarySoft, shape: BoxShape.circle),
-              child: Icon(icon, size: 20, color: p.primarySoftText),
+              decoration: BoxDecoration(color: p.surfaceAlt, shape: BoxShape.circle),
+              child: Icon(icon, size: 20, color: p.ink),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -66,11 +68,13 @@ class BookingSuccessScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  Center(child: Text('Request sent!', style: t.headlineLarge)),
+                  Center(child: Text(isConfirmed ? 'Booking confirmed!' : 'Request sent!', style: t.headlineLarge)),
                   const SizedBox(height: 8),
                   Center(
                     child: Text(
-                      'The host will review your request. We\u2019ll notify you as soon as they respond.',
+                      isConfirmed
+                          ? 'Contact details are unlocked. Please call the owner to confirm availability, then pay cash on door.'
+                          : 'The host will review your request. We\u2019ll notify you as soon as they respond.',
                       style: t.bodyLarge,
                       textAlign: TextAlign.center,
                     ),
@@ -91,15 +95,25 @@ class BookingSuccessScreen extends ConsumerWidget {
                           _Row(Icons.event_outlined, 'Move-in ${formatDate(booking.moveInDate!)}'),
                         if (booking.numberOfGuests != null)
                           _Row(Icons.group_outlined, '${booking.numberOfGuests} guest${booking.numberOfGuests == 1 ? '' : 's'}'),
+                        if (isConfirmed && (booking.ownerName ?? '').trim().isNotEmpty)
+                          _Row(Icons.person_outline_rounded, 'Host: ${booking.ownerName!.trim()}'),
+                        if (isConfirmed && (booking.ownerPhone ?? '').trim().isNotEmpty)
+                          _Row(Icons.call_outlined, booking.ownerPhone!.trim()),
                       ]),
                     ),
                   ],
                   const SizedBox(height: 28),
                   Text('What happens next', style: t.titleLarge),
                   const SizedBox(height: 14),
-                  step(Icons.hourglass_top_rounded, 'Host reviews your request', 'Most hosts respond within a day.'),
-                  step(Icons.payments_outlined, 'Pay the booking fee', 'Once the host accepts, pay with Khalti to secure the booking.'),
-                  step(Icons.lock_open_rounded, 'Address unlocks', 'After payment you\u2019ll see the exact address, directions and the host\u2019s contact.'),
+                  if (isConfirmed) ...[
+                    step(Icons.lock_open_rounded, 'Contact details unlocked', 'You can see the address and owner contact in the booking.'),
+                    step(Icons.call_rounded, 'Call owner to confirm', 'Call the owner to confirm availability. No in-app verification needed.'),
+                    step(Icons.payments_outlined, 'Pay cash on door', 'No online payment needed. Pay the host directly when you arrive.'),
+                  ] else ...[
+                    step(Icons.hourglass_top_rounded, 'Host reviews your request', 'Most hosts respond within a day.'),
+                    step(Icons.check_circle_outline_rounded, 'Host accepts', 'Once accepted, your booking is confirmed.'),
+                    step(Icons.payments_outlined, 'Pay cash on door', 'No online payment needed. Pay the host directly when you arrive.'),
+                  ],
                 ]),
               ),
             ),

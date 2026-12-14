@@ -46,6 +46,27 @@ class NearbyCard extends StatelessWidget {
                       ),
                 Positioned(
                     right: 4, top: 4, child: SaveButton(listingId: listing.id)),
+                if (listing.negotiable)
+                  Positioned(
+                    left: 10,
+                    top: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: p.verifiedBg,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'Negotiable',
+                        style: t.labelMedium?.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: p.verified,
+                        ),
+                      ),
+                    ),
+                  ),
                 Positioned(
                   left: 10,
                   bottom: 10,
@@ -76,8 +97,13 @@ class NearbyCard extends StatelessWidget {
                   style: t.labelMedium),
           ]),
           const SizedBox(height: 2),
-          Text(listing.displayArea,
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
+          Text(
+              listing.distanceKm != null
+                  ? '${listing.displayArea} \u00b7 ${listing.distanceKm!.toStringAsFixed(1)} km away'
+                  : listing.displayArea,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.bodySmall),
         ]),
       ),
     );

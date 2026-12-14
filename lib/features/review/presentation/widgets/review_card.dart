@@ -4,6 +4,7 @@ import 'package:hamrospace/core/theme/app_palette.dart';
 import 'package:hamrospace/core/utils/formatters.dart';
 import 'package:hamrospace/core/utils/media_url.dart';
 import 'package:hamrospace/core/widgets/rating_stars.dart';
+import 'package:hamrospace/features/listing/presentation/screens/listing_photo_viewer_screen.dart';
 import 'package:hamrospace/features/review/domain/entities/review.dart';
 
 class ReviewCard extends StatelessWidget {
@@ -53,15 +54,22 @@ class ReviewCard extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               itemCount: review.imageUrls.length,
               separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (_, i) => ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: CachedNetworkImage(
-                  imageUrl: resolveMediaUrl(review.imageUrls[i]),
-                  width: 72,
-                  height: 72,
-                  fit: BoxFit.cover,
-                  placeholder: (_, __) => Container(width: 72, height: 72, color: p.placeholder),
-                  errorWidget: (_, __, ___) => Container(width: 72, height: 72, color: p.placeholder, child: Icon(Icons.image_not_supported_outlined, color: p.muted)),
+              itemBuilder: (_, i) => GestureDetector(
+                onTap: () => ListingPhotoViewerScreen.show(
+                  context,
+                  imageUrls: review.imageUrls,
+                  initialIndex: i,
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: CachedNetworkImage(
+                    imageUrl: resolveMediaUrl(review.imageUrls[i]),
+                    width: 72,
+                    height: 72,
+                    fit: BoxFit.cover,
+                    placeholder: (_, __) => Container(width: 72, height: 72, color: p.placeholder),
+                    errorWidget: (_, __, ___) => Container(width: 72, height: 72, color: p.placeholder, child: Icon(Icons.image_not_supported_outlined, color: p.muted)),
+                  ),
                 ),
               ),
             ),

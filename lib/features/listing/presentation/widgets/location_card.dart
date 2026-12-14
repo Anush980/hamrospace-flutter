@@ -7,7 +7,11 @@ import 'package:hamrospace/core/widgets/app_map.dart';
 /// "Where you'll be": a circle around the general area, no pin and no street.
 /// The exact address is shown only after a booking is accepted.
 class ApproxLocationCard extends StatelessWidget {
-  const ApproxLocationCard({super.key, required this.listingId, required this.latitude, required this.longitude});
+  const ApproxLocationCard(
+      {super.key,
+      required this.listingId,
+      required this.latitude,
+      required this.longitude});
   final String listingId;
   final double latitude;
   final double longitude;
@@ -54,7 +58,7 @@ class ApproxLocationCard extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Approximate area. The exact address is shared once your booking is accepted.',
+                'Approximate area. The exact address is shared once your booking fee is paid.',
                 style: t.bodyMedium,
               ),
             ),
