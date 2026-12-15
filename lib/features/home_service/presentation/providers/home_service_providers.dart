@@ -128,13 +128,19 @@ final adminHomeServicesProvider =
 });
 
 const _kHomeServiceSearchHistoryKey = 'home_service_search_history';
-const _kHomeServiceSearchHistoryMax = 8;
+const _kHomeServiceSearchHistoryMax = 5;
 
 class HomeServiceSearchHistoryController extends Notifier<List<String>> {
   @override
   List<String> build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    return prefs.getStringList(_kHomeServiceSearchHistoryKey) ?? const [];
+    final stored =
+        prefs.getStringList(_kHomeServiceSearchHistoryKey) ?? const <String>[];
+    final recent = stored.take(_kHomeServiceSearchHistoryMax).toList();
+    if (recent.length != stored.length) {
+      prefs.setStringList(_kHomeServiceSearchHistoryKey, recent);
+    }
+    return recent;
   }
 
   Future<void> add(String term) async {

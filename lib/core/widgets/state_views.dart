@@ -114,29 +114,48 @@ class ErrorBanner extends StatelessWidget {
 
 /// Small pill used for tags / badges (verified, amenity, status).
 class AppTag extends StatelessWidget {
-  const AppTag(this.label, {super.key, this.verified = false, this.color, this.background});
+  const AppTag(
+    this.label, {
+    super.key,
+    this.verified = false,
+    this.verifiedHost = false,
+    this.color,
+    this.background,
+  });
   final String label;
   final bool verified;
+  final bool verifiedHost;
   final Color? color;
   final Color? background;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final bg = background ?? (verified ? p.verifiedBg : p.surfaceAlt);
-    final fg = color ?? (verified ? p.verified : p.body);
+    final emphasized = verified || verifiedHost;
+    final bg = background ??
+        (verifiedHost
+            ? p.verifiedHostBg
+            : verified
+                ? p.verifiedBg
+                : p.surfaceAlt);
+    final fg = color ??
+        (verifiedHost
+            ? p.verifiedHost
+            : verified
+                ? p.verified
+                : p.body);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: verified ? bg : p.line),
+        border: Border.all(color: emphasized ? bg : p.line),
       ),
       child: Text(
         label,
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 12,
-              fontWeight: verified ? FontWeight.w700 : FontWeight.w600,
+              fontWeight: emphasized ? FontWeight.w700 : FontWeight.w600,
               color: fg,
             ),
       ),

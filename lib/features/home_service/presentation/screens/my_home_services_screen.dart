@@ -5,10 +5,11 @@ import 'package:hamrospace/core/error/failure.dart';
 import 'package:hamrospace/core/router/app_router.dart';
 import 'package:hamrospace/core/theme/app_palette.dart';
 import 'package:hamrospace/core/utils/formatters.dart';
-import 'package:hamrospace/core/utils/media_url.dart';
 import 'package:hamrospace/core/widgets/state_views.dart';
 import 'package:hamrospace/features/home_service/domain/entities/home_service.dart';
 import 'package:hamrospace/features/home_service/presentation/providers/home_service_providers.dart';
+import 'package:hamrospace/features/home_service/presentation/widgets/offer_service_fab.dart';
+import 'package:hamrospace/features/home_service/presentation/widgets/provider_avatar.dart';
 
 class MyHomeServicesScreen extends ConsumerWidget {
   const MyHomeServicesScreen({super.key});
@@ -20,15 +21,13 @@ class MyHomeServicesScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('My home services')),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: OfferServiceFab(
         heroTag: 'myHomeServicesOffer',
         onPressed: () async {
           ref.read(editingHomeServiceProvider.notifier).state = null;
           await context.push(AppRoutes.submitHomeService);
           ref.invalidate(myHomeServicesProvider);
         },
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Offer service'),
       ),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -216,16 +215,10 @@ class _MyServiceCardState extends ConsumerState<_MyServiceCard> {
         children: [
           Row(
             children: [
-              CircleAvatar(
+              ProviderAvatar(
+                photoUrl: service.photoUrl,
+                name: service.name,
                 radius: 22,
-                backgroundColor: palette.placeholder,
-                backgroundImage:
-                    (service.photoUrl != null && service.photoUrl!.isNotEmpty)
-                        ? NetworkImage(resolveMediaUrl(service.photoUrl!))
-                        : null,
-                child: (service.photoUrl == null || service.photoUrl!.isEmpty)
-                    ? Icon(Icons.handyman_outlined, color: palette.muted)
-                    : null,
               ),
               const SizedBox(width: 12),
               Expanded(

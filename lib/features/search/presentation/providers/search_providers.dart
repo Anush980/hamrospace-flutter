@@ -51,13 +51,18 @@ final searchSortProvider = NotifierProvider<SearchSortController, SearchSort>(
 final searchResetTickProvider = StateProvider<int>((ref) => 0);
 
 const _kSearchHistoryKey = 'search_history';
-const _kSearchHistoryMax = 8;
+const _kSearchHistoryMax = 5;
 
 class SearchHistoryController extends Notifier<List<String>> {
   @override
   List<String> build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    return prefs.getStringList(_kSearchHistoryKey) ?? const [];
+    final stored = prefs.getStringList(_kSearchHistoryKey) ?? const <String>[];
+    final recent = stored.take(_kSearchHistoryMax).toList();
+    if (recent.length != stored.length) {
+      prefs.setStringList(_kSearchHistoryKey, recent);
+    }
+    return recent;
   }
 
   Future<void> add(String term) async {

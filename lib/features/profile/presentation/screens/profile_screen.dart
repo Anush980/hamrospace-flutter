@@ -339,8 +339,12 @@ class _LoggedInProfile extends ConsumerWidget {
       ),
     );
     if (yes == true && context.mounted) {
-      ref.read(authControllerProvider.notifier).logout();
-      context.go(AppRoutes.explore);
+      final messenger = ScaffoldMessenger.of(context);
+      await ref.read(authControllerProvider.notifier).logout();
+      if (context.mounted) context.go(AppRoutes.explore);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Logged out successfully')),
+      );
     }
   }
 
@@ -441,9 +445,7 @@ class _NavRow extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF23262E)
-                      : const Color(0xFFF0F1F4),
+                  color: p.iconContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, size: 20, color: p.muted),

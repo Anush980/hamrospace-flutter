@@ -74,9 +74,7 @@ class AccountSettingsScreen extends ConsumerWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF23262E)
-                        : const Color(0xFFF0F1F4),
+                    color: p.iconContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(icon, color: p.muted, size: 20),
@@ -124,15 +122,13 @@ class AccountSettingsScreen extends ConsumerWidget {
               trailing: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: verified
-                      ? const Color(0xFF1E6F4A).withValues(alpha: 0.14)
-                      : p.surfaceAlt,
+                  color: verified ? p.verifiedBg : p.surfaceAlt,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   verified ? 'Verified' : 'Not verified',
                   style: t.labelSmall?.copyWith(
-                    color: verified ? const Color(0xFF3FAE78) : p.muted,
+                    color: verified ? p.verified : p.muted,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0,
                   ),

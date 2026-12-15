@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hamrospace/core/di/core_providers.dart';
 import 'package:hamrospace/core/router/app_router.dart';
 import 'package:hamrospace/core/theme/app_palette.dart';
+import 'package:hamrospace/core/widgets/end_of_list_footer.dart';
 import 'package:hamrospace/features/auth/presentation/providers/auth_controller.dart';
 import 'package:hamrospace/features/home/presentation/providers/home_providers.dart';
 import 'package:hamrospace/features/home/presentation/widgets/nearby_card.dart';
@@ -107,6 +108,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final recommendedNotifier = ref.read(recommendedFeedProvider.notifier);
     final nearest = ref.watch(nearestFeedProvider);
     final nearestNotifier = ref.read(nearestFeedProvider.notifier);
+    final nearestAtEnd = nearest.items.isNotEmpty &&
+        !nearest.hasNext &&
+        !nearest.loadingMore &&
+        nearest.failure == null;
     final loc = ref.watch(homeLocationProvider);
     final user = ref.watch(authControllerProvider.select((s) => s.user));
     final authed = ref.watch(authControllerProvider.select((s) => s.status)) ==
@@ -563,14 +568,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                   sliver: SliverList.separated(
-                    itemCount:
-                        nearest.items.length + (nearest.loadingMore ? 1 : 0),
+                    itemCount: nearest.items.length +
+                        (nearest.loadingMore ? 1 : 0) +
+                        (nearestAtEnd ? 1 : 0),
                     separatorBuilder: (_, __) => const SizedBox(height: 16),
                     itemBuilder: (context, i) {
                       if (i >= nearest.items.length) {
-                        return const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 12),
-                            child: Center(child: CircularProgressIndicator()));
+                        if (nearest.loadingMore) {
+                          return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 12),
+                              child: Center(child: CircularProgressIndicator()));
+                        }
+                        return EndOfListFooter(
+                          onSearch: () => context.go(AppRoutes.search),
+                        );
                       }
                       final l = nearest.items[i];
                       return ListingCard(

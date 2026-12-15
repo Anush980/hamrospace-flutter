@@ -12,6 +12,7 @@ class PagedList<T> extends StatelessWidget {
     required this.itemBuilder,
     required this.empty,
     this.skeleton,
+    this.endFooter,
     this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 24),
     this.spacing = 14,
   });
@@ -22,6 +23,7 @@ class PagedList<T> extends StatelessWidget {
   final Widget Function(BuildContext context, T item) itemBuilder;
   final Widget empty;
   final Widget? skeleton;
+  final Widget? endFooter;
   final EdgeInsets padding;
   final double spacing;
 
@@ -45,7 +47,13 @@ class PagedList<T> extends StatelessWidget {
       );
     }
 
-    final hasFooter = state.loadingMore || (state.failure != null);
+    final showEndFooter = endFooter != null &&
+        !state.hasNext &&
+        !state.loadingMore &&
+        state.failure == null &&
+        state.items.isNotEmpty;
+    final hasFooter =
+        state.loadingMore || (state.failure != null) || showEndFooter;
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: NotificationListener<ScrollNotification>(
@@ -66,9 +74,12 @@ class PagedList<T> extends StatelessWidget {
                 child: Center(child: CircularProgressIndicator()),
               );
             }
-            return Center(
-              child: TextButton(onPressed: onLoadMore, child: const Text('Couldn\u2019t load more. Retry')),
-            );
+            if (state.failure != null) {
+              return Center(
+                child: TextButton(onPressed: onLoadMore, child: const Text('Couldn\u2019t load more. Retry')),
+              );
+            }
+            return endFooter ?? const SizedBox.shrink();
           },
         ),
       ),

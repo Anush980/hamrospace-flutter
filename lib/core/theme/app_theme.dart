@@ -25,8 +25,10 @@ class AppSpacing {
 class AppTheme {
   const AppTheme._();
 
-  static ThemeData get light => _build(AppPalette.light, Brightness.light);
-  static ThemeData get dark => _build(AppPalette.dark, Brightness.dark);
+  // Built once: rebuilding ThemeData during a theme transition causes jank
+  // and re-resolves Google Fonts on every frame.
+  static final ThemeData light = _build(AppPalette.light, Brightness.light);
+  static final ThemeData dark = _build(AppPalette.dark, Brightness.dark);
 
   static ThemeData _build(AppPalette p, Brightness brightness) {
     TextStyle font(double size, double lineHeight, FontWeight weight,
