@@ -7,6 +7,7 @@ import 'package:hamrospace/core/theme/app_palette.dart';
 import 'package:hamrospace/core/widgets/state_views.dart';
 import 'package:hamrospace/features/home_service/domain/entities/home_service.dart';
 import 'package:hamrospace/features/home_service/presentation/providers/home_service_providers.dart';
+import 'package:hamrospace/features/home_service/presentation/widgets/provider_avatar.dart';
 
 const _whatsapp = Color(0xFF22A263);
 
@@ -83,7 +84,11 @@ class _Body extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
             children: [
               Center(
-                child: _InitialAvatar(name: provider.name, radius: 44),
+                child: ProviderAvatar(
+                  photoUrl: provider.photoUrl,
+                  name: provider.name,
+                  radius: 44,
+                ),
               ),
               const SizedBox(height: 16),
               Text(
@@ -128,7 +133,7 @@ class _Body extends StatelessWidget {
                   if (provider.serviceCharge != null)
                     Expanded(
                       child: _StatBox(
-                        label: 'Charge',
+                        label: 'Starting from',
                         value:
                             'Rs ${provider.serviceCharge!.toStringAsFixed(0)}',
                       ),
@@ -244,35 +249,6 @@ class _Body extends StatelessWidget {
     if (hasDesc) return desc;
     if (hasServices) return services;
     return null;
-  }
-}
-
-class _InitialAvatar extends StatelessWidget {
-  const _InitialAvatar({required this.name, required this.radius});
-  final String name;
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
-    return Container(
-      width: radius * 2,
-      height: radius * 2,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: context.palette.surfaceAlt,
-        shape: BoxShape.circle,
-        border: Border.all(color: context.palette.line),
-      ),
-      child: Text(
-        initial,
-        style: TextStyle(
-          color: context.palette.ink,
-          fontSize: radius * 0.78,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
   }
 }
 

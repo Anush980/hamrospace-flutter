@@ -91,7 +91,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
   final _contactName = TextEditingController();
   final _contactPhone = TextEditingController();
   final _contactWhatsapp = TextEditingController();
-  int _depositMonths = 1;
+  int _depositMonths = 0;
   int _minStay = 3;
 
   // 5 photos
@@ -121,6 +121,9 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
       _applyDefaults();
     } else {
       _prefill(initial);
+      // Editing starts on the review screen: tap Change on the section(s)
+      // to update, then Save changes.
+      _step = 7;
     }
   }
 
@@ -158,6 +161,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
     _bathrooms = t.bathrooms;
     _guests = t.guests;
     _minStay = t.minStayMonths;
+    _depositMonths = 0;
   }
 
   /// Load an existing listing into the wizard (edit mode).
@@ -1212,6 +1216,64 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
             ),
         ]),
         const SizedBox(height: 24),
+        Text('Booking type', style: t.labelMedium),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          FilterPill(
+            label: 'Direct book (instant)',
+            selected: _bookingMode == BookingMode.direct,
+            onTap: () => setState(() {
+              _bookingMode = BookingMode.direct;
+              _bookingModeTouched = true;
+            }),
+          ),
+          FilterPill(
+            label: 'Request to book',
+            selected: _bookingMode == BookingMode.request,
+            onTap: () => setState(() {
+              _bookingMode = BookingMode.request;
+              _bookingModeTouched = true;
+            }),
+          ),
+        ]),
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            _bookingMode == BookingMode.direct
+                ? (_isThirdParty
+                    ? 'Guests get the owner\u2019s contact immediately and are told to call to confirm availability.'
+                    : 'Guests can book instantly and get your contact details.')
+                : (_isThirdParty
+                    ? 'Recommended for third-party listings: call the owner to check availability before accepting.'
+                    : 'Guests send a request and you approve before it is confirmed.'),
+            style: t.bodySmall,
+          ),
+        ),
+        const SizedBox(height: 16),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Price negotiable'),
+          subtitle: Text(
+            _bookingMode == BookingMode.direct
+                ? 'Guests can call to negotiate the rent directly.'
+                : 'Guests can propose their offer price when requesting.',
+            style: t.bodySmall,
+          ),
+          value: _negotiable,
+          onChanged: (v) => setState(() => _negotiable = v),
+        ),
+        const SizedBox(height: 16),
+        Text('Minimum stay', style: t.labelMedium),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final m in const [0, 1, 3, 6, 12])
+            FilterPill(
+              label: m == 0 ? 'No minimum stay' : '$m month${m == 1 ? '' : 's'}',
+              selected: _minStay == m,
+              onTap: () => setState(() => _minStay = m),
+            ),
+        ]),
+        const SizedBox(height: 24),
         Text('Security deposit', style: t.labelMedium),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -1361,63 +1423,6 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
                 _failure?.errorFor('whatsappNumber'),
           ),
         ],
-        const SizedBox(height: 24),
-        Text('Booking type', style: t.labelMedium),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          FilterPill(
-            label: 'Direct book (instant)',
-            selected: _bookingMode == BookingMode.direct,
-            onTap: () => setState(() {
-              _bookingMode = BookingMode.direct;
-              _bookingModeTouched = true;
-            }),
-          ),
-          FilterPill(
-            label: 'Request to book',
-            selected: _bookingMode == BookingMode.request,
-            onTap: () => setState(() {
-              _bookingMode = BookingMode.request;
-              _bookingModeTouched = true;
-            }),
-          ),
-        ]),
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(
-            _bookingMode == BookingMode.direct
-                ? (_isThirdParty
-                    ? 'Guests get the owner\u2019s contact immediately and are told to call to confirm availability.'
-                    : 'Guests can book instantly and get your contact details.')
-                : (_isThirdParty
-                    ? 'Recommended for third-party listings: call the owner to check availability before accepting.'
-                    : 'Guests send a request and you approve before it is confirmed.'),
-            style: t.bodySmall,
-          ),
-        ),
-        const SizedBox(height: 16),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Price negotiable'),
-          subtitle: Text(
-            _bookingMode == BookingMode.direct
-                ? 'Guests can call to negotiate the rent directly.'
-                : 'Guests can propose their offer price when requesting.',
-            style: t.bodySmall,
-          ),
-          value: _negotiable,
-          onChanged: (v) => setState(() => _negotiable = v),
-        ),
-        const SizedBox(height: 16),
-        Text('Minimum stay', style: t.labelMedium),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final m in const [1, 3, 6, 12])
-            FilterPill(
-                label: '$m month${m == 1 ? '' : 's'}',
-                selected: _minStay == m,
-                onTap: () => setState(() => _minStay = m)),
-        ]),
       ]),
     );
   }
@@ -1701,7 +1706,9 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
           _depositMonths == 0
               ? 'No deposit'
               : 'Deposit ${formatRs(_rentValue * _depositMonths)}',
-          'Minimum stay $_minStay month${_minStay == 1 ? '' : 's'}',
+          _minStay == 0
+              ? 'No minimum stay'
+              : 'Minimum stay $_minStay month${_minStay == 1 ? '' : 's'}',
           _bookingMode == BookingMode.direct
               ? 'Booking type: Direct book (instant)'
               : 'Booking type: Request to book',

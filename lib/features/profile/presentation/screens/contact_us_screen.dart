@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hamrospace/core/theme/app_palette.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class ContactUsScreen extends StatelessWidget {
@@ -69,6 +70,7 @@ class _ContactRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    final p = context.palette;
     return Material(
       color: scheme.surface,
       borderRadius: BorderRadius.circular(16),
@@ -88,9 +90,7 @@ class _ContactRow extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0xFF23262E)
-                      : const Color(0xFFF0F1F4),
+                  color: p.iconContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, color: scheme.onSurface, size: 20),

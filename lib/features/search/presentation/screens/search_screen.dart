@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hamrospace/core/router/app_router.dart';
 import 'package:hamrospace/core/theme/app_palette.dart';
 import 'package:hamrospace/core/utils/formatters.dart';
+import 'package:hamrospace/core/widgets/end_of_list_footer.dart';
 import 'package:hamrospace/core/widgets/paged_list.dart';
 import 'package:hamrospace/core/widgets/state_views.dart';
 import 'package:hamrospace/features/listing/domain/entities/listing.dart';
@@ -185,6 +186,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     icon: Icons.search_off_rounded,
                     title: 'No matches',
                     message: 'Try a different keyword or loosen the filters.',
+                  ),
+                  endFooter: EndOfListFooter(
+                    onSearch: () {
+                      setState(() => _mode = _Mode.list);
+                      _focus.requestFocus();
+                    },
+                    actionLabel: 'Search again',
+                    message: 'Try another keyword or adjust your filters to keep exploring.',
                   ),
                   itemBuilder: (context, l) => ListingCard(
                     listing: l,

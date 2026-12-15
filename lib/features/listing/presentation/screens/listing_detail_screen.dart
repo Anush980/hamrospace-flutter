@@ -252,7 +252,7 @@ class _Page extends ConsumerWidget {
                     Wrap(spacing: 6, runSpacing: 6, children: [
                       if (isOwner) const AppTag('Your listing'),
                       if (l.verified)
-                        const AppTag('Verified host', verified: true),
+                        const AppTag('Verified host', verifiedHost: true),
                       if (l.negotiable)
                         const AppTag('Negotiable', verified: true),
                       AppTag(l.propertyType.label),
@@ -353,8 +353,9 @@ class _Page extends ConsumerWidget {
                       _InfoRow(
                           icon: Icons.schedule_rounded,
                           label: 'Minimum stay',
-                          value:
-                              '${l.minStayMonths} ${l.minStayMonths == 1 ? 'month' : 'months'}'),
+                          value: l.minStayMonths == 0
+                              ? 'No minimum stay'
+                              : '${l.minStayMonths} ${l.minStayMonths == 1 ? 'month' : 'months'}'),
                     if (l.amenities.isNotEmpty) ...[
                       const _Divider(),
                       Text('What this place offers', style: t.titleLarge),

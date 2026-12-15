@@ -536,6 +536,35 @@ class _SubmitHomeServiceScreenState
                   (v == null || v.isEmpty) ? 'Select a service type' : null,
             ),
             const SizedBox(height: 14),
+            TextFormField(
+              controller: _charge,
+              style: TextStyle(color: context.palette.ink),
+              decoration: dec('Starting from (Rs) *',
+                  hint: 'e.g. 500',
+                  icon: Icons.payments_outlined,
+                  helper: 'Minimum/starting charge customers can expect'),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) {
+                  return 'Starting charge is required';
+                }
+                if (double.tryParse(v.trim()) == null) {
+                  return 'Enter a valid amount';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final v in template.chargeSuggestions)
+                FilterPill(
+                  label: 'Rs ${formatNumber(v)}',
+                  selected: _charge.text.trim() == v.toString(),
+                  onTap: () => setState(() => _charge.text = v.toString()),
+                ),
+            ]),
+            const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -605,9 +634,10 @@ class _SubmitHomeServiceScreenState
                         onTap: () => _toggleService(s, categoryName),
                       ),
                     for (final s in customChips)
-                      InputChip(
-                        label: Text(s),
-                        onDeleted: () => _removeCustomService(s, categoryName),
+                      FilterPill(
+                        label: s,
+                        selected: true,
+                        onRemove: () => _removeCustomService(s, categoryName),
                       ),
                   ]),
                   const SizedBox(height: 12),
@@ -630,49 +660,9 @@ class _SubmitHomeServiceScreenState
                       label: const Text('Add'),
                     ),
                   ]),
-                  if (_offers.text.trim().isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    TextFormField(
-                      controller: _offers,
-                      style:
-                          TextStyle(color: context.palette.ink, fontSize: 13),
-                      decoration: dec('Selected summary',
-                          hint: 'Comma-separated list of services'),
-                      maxLines: 2,
-                    ),
-                  ],
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _charge,
-              style: TextStyle(color: context.palette.ink),
-              decoration: dec('Starting from (Rs) *',
-                  hint: 'e.g. 500',
-                  icon: Icons.payments_outlined,
-                  helper: 'Minimum/starting charge customers can expect'),
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) {
-                  return 'Starting charge is required';
-                }
-                if (double.tryParse(v.trim()) == null) {
-                  return 'Enter a valid amount';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 10),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final v in template.chargeSuggestions)
-                FilterPill(
-                  label: 'Rs ${formatNumber(v)}',
-                  selected: _charge.text.trim() == v.toString(),
-                  onTap: () => setState(() => _charge.text = v.toString()),
-                ),
-            ]),
           ],
         ),
       );

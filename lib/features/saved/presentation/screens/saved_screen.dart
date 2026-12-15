@@ -6,6 +6,7 @@ import 'package:hamrospace/core/utils/media_url.dart';
 import 'package:hamrospace/core/router/app_router.dart';
 import 'package:hamrospace/core/theme/app_palette.dart';
 import 'package:hamrospace/core/utils/formatters.dart';
+import 'package:hamrospace/core/widgets/end_of_list_footer.dart';
 import 'package:hamrospace/core/widgets/paged_list.dart';
 import 'package:hamrospace/core/widgets/state_views.dart';
 import 'package:hamrospace/features/listing/domain/entities/listing.dart';
@@ -47,6 +48,9 @@ class SavedScreen extends ConsumerWidget {
                 icon: Icons.bookmark_border_rounded,
                 title: 'Nothing saved yet',
                 message: 'Tap the bookmark on any place to save it.',
+              ),
+              endFooter: EndOfListFooter(
+                onSearch: () => context.go(AppRoutes.search),
               ),
               itemBuilder: (context, listing) => _SavedCard(
                 listing: listing,

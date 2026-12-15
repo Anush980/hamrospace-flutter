@@ -96,7 +96,7 @@ class ListingCard extends StatelessWidget {
                         style: t.bodySmall?.copyWith(color: p.body)),
                     const SizedBox(height: 8),
                     Wrap(spacing: 6, runSpacing: 6, children: [
-                      if (listing.verified) const AppTag('Verified host', verified: true),
+                      if (listing.verified) const AppTag('Verified host', verifiedHost: true),
                       if (listing.negotiable) const AppTag('Negotiable', verified: true),
                       AppTag(listing.roomType.label),
                       ...extraTags,

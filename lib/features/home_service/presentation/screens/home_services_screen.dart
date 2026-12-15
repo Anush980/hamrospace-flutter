@@ -8,6 +8,8 @@ import 'package:hamrospace/core/theme/app_palette.dart';
 import 'package:hamrospace/core/widgets/state_views.dart';
 import 'package:hamrospace/features/home_service/domain/entities/home_service.dart';
 import 'package:hamrospace/features/home_service/presentation/providers/home_service_providers.dart';
+import 'package:hamrospace/features/home_service/presentation/widgets/offer_service_fab.dart';
+import 'package:hamrospace/features/home_service/presentation/widgets/provider_avatar.dart';
 
 const _whatsappGreen = Color(0xFF22A263);
 
@@ -74,15 +76,13 @@ class _HomeServicesScreenState extends ConsumerState<HomeServicesScreen> {
 
     return Scaffold(
       backgroundColor: context.palette.canvas,
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: OfferServiceFab(
         heroTag: 'homeServicesOffer',
         onPressed: () async {
           ref.read(editingHomeServiceProvider.notifier).state = null;
           await context.push(AppRoutes.submitHomeService);
           ref.invalidate(homeServicesProvider(widget.initialCategoryId));
         },
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Offer service'),
       ),
       body: SafeArea(
         bottom: false,
@@ -783,36 +783,36 @@ class _ProviderCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _InitialAvatar(name: item.name),
+                  ProviderAvatar(photoUrl: item.photoUrl, name: item.name),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                item.name,
-                                style: t.titleMedium?.copyWith(
-                                  color: context.palette.ink,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            if (item.serviceCharge != null) ...[
-                              const SizedBox(width: 12),
+                        Text(
+                          item.name,
+                          style: t.titleMedium?.copyWith(
+                            color: context.palette.ink,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (item.serviceCharge != null) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(Icons.payments_outlined,
+                                  size: 14, color: context.palette.muted),
+                              const SizedBox(width: 4),
                               Text(
-                                'Rs ${item.serviceCharge!.toStringAsFixed(0)}',
-                                style: t.titleSmall?.copyWith(
-                                  color: context.palette.ink,
-                                  fontWeight: FontWeight.w700,
+                                'From Rs ${item.serviceCharge!.toStringAsFixed(0)}',
+                                style: t.bodyMedium?.copyWith(
+                                  color: context.palette.body,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
-                          ],
-                        ),
+                          ),
+                        ],
                         const SizedBox(height: 6),
                         _CategoryTag(name: item.categoryName),
                         if (locationParts.isNotEmpty) ...[
@@ -919,34 +919,6 @@ class _ProviderCard extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _InitialAvatar extends StatelessWidget {
-  const _InitialAvatar({required this.name});
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
-    return Container(
-      width: 48,
-      height: 48,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: context.palette.surfaceAlt,
-        shape: BoxShape.circle,
-        border: Border.all(color: context.palette.line),
-      ),
-      child: Text(
-        initial,
-        style: TextStyle(
-          color: context.palette.ink,
-          fontSize: 19,
-          fontWeight: FontWeight.w700,
         ),
       ),
     );

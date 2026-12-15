@@ -779,6 +779,22 @@ class _QuickActions extends ConsumerWidget {
       ));
     }
 
+    // Same behaviour as tapping the map in the location card below.
+    if (unlocked) {
+      actions.add(_QuickActionButton(
+        icon: Icons.map_outlined,
+        label: 'Map',
+        onTap: () => viewBookingLocation(
+          context,
+          ref,
+          bookingId: booking.id,
+          listingId: booking.listingId,
+          latitude: booking.listingLatitude,
+          longitude: booking.listingLongitude,
+        ),
+      ));
+    }
+
     // Navigate (when unlocked) - guest mainly; host has map card action.
     if (unlocked && !asHost) {
       actions.add(_QuickActionButton(

@@ -26,6 +26,7 @@ class BookingsScreen extends ConsumerStatefulWidget {
 
 class _BookingsScreenState extends ConsumerState<BookingsScreen> {
   int _tab = 0; // 0 = my requests, 1 = received
+  final PageController _pageController = PageController();
   Timer? _pollTimer;
 
   @override
@@ -42,7 +43,17 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _pageController.dispose();
     super.dispose();
+  }
+
+  void _goToTab(int index) {
+    setState(() => _tab = index);
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   void _refresh() {
@@ -108,7 +119,7 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                   child: _TopTab(
                     label: 'My requests',
                     selected: _tab == 0,
-                    onTap: () => setState(() => _tab = 0),
+                    onTap: () => _goToTab(0),
                   ),
                 ),
                 Expanded(
@@ -116,7 +127,7 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
                     label: 'Received',
                     selected: _tab == 1,
                     showDot: pendingReceived > 0,
-                    onTap: () => setState(() => _tab = 1),
+                    onTap: () => _goToTab(1),
                   ),
                 ),
               ],
@@ -124,7 +135,16 @@ class _BookingsScreenState extends ConsumerState<BookingsScreen> {
           ),
           Divider(height: 1, color: p.line),
           Expanded(
-            child: _tab == 0 ? const _MyRequests() : const _ReceivedRequests(),
+            child: PageView(
+              controller: _pageController,
+              onPageChanged: (index) {
+                if (_tab != index) setState(() => _tab = index);
+              },
+              children: const [
+                _MyRequests(),
+                _ReceivedRequests(),
+              ],
+            ),
           ),
         ],
       ),
@@ -189,11 +209,11 @@ class _TopTab extends StatelessWidget {
   }
 }
 
-enum _GuestFilter { all, pending, accepted, paid, checkedOut }
+enum _GuestFilter { all, pending, accepted, confirmed, paid, checkedOut }
 
-enum _GuestSort { newest, soonestMoveIn, highestRent }
+enum _GuestSort { newest, soonestMoveIn, highestRent, lowestRent }
 
-enum _HostFilter { all, neu, accepted, checkedOut, declined }
+enum _HostFilter { all, accepted, confirmed, checkedOut, declined }
 
 class _MyRequests extends ConsumerStatefulWidget {
   const _MyRequests();
@@ -260,6 +280,8 @@ class _MyRequestsState extends ConsumerState<_MyRequests> {
               .length,
           _GuestFilter.accepted =>
             all.where((b) => b.status == BookingStatus.accepted).length,
+          _GuestFilter.confirmed =>
+            all.where((b) => b.status == BookingStatus.confirmed).length,
           _GuestFilter.paid => all.where(isPaid).length,
           _GuestFilter.checkedOut =>
             all.where((b) => b.status == BookingStatus.completed).length,
@@ -271,6 +293,7 @@ class _MyRequestsState extends ConsumerState<_MyRequests> {
               _GuestFilter.pending => b.status == BookingStatus.requested ||
                   b.status == BookingStatus.pending,
               _GuestFilter.accepted => b.status == BookingStatus.accepted,
+              _GuestFilter.confirmed => b.status == BookingStatus.confirmed,
               _GuestFilter.paid => isPaid(b),
               _GuestFilter.checkedOut => b.status == BookingStatus.completed,
             })
@@ -285,6 +308,8 @@ class _MyRequestsState extends ConsumerState<_MyRequests> {
           _GuestSort.soonestMoveIn => moveIn(a).compareTo(moveIn(b)),
           _GuestSort.highestRent =>
             (b.monthlyRent ?? 0).compareTo(a.monthlyRent ?? 0),
+          _GuestSort.lowestRent =>
+            (a.monthlyRent ?? 0).compareTo(b.monthlyRent ?? 0),
         });
 
     return Column(
@@ -294,6 +319,7 @@ class _MyRequestsState extends ConsumerState<_MyRequests> {
             (value: _GuestFilter.all, label: 'All'),
             (value: _GuestFilter.pending, label: 'Pending'),
             (value: _GuestFilter.accepted, label: 'Accepted'),
+            (value: _GuestFilter.confirmed, label: 'Confirmed'),
             (value: _GuestFilter.paid, label: 'Active'),
             (value: _GuestFilter.checkedOut, label: 'Checked out'),
           ],
@@ -332,6 +358,7 @@ class _MyRequestsState extends ConsumerState<_MyRequests> {
         _GuestFilter.all => 'No booking requests',
         _GuestFilter.pending => 'No pending requests',
         _GuestFilter.accepted => 'No accepted requests',
+        _GuestFilter.confirmed => 'No confirmed bookings',
         _GuestFilter.paid => 'No active bookings',
         _GuestFilter.checkedOut => 'No checked-out stays',
       };
@@ -342,6 +369,8 @@ class _MyRequestsState extends ConsumerState<_MyRequests> {
           'Requests waiting for host response will appear here.',
         _GuestFilter.accepted =>
           'Accepted requests ready for payment will appear here.',
+        _GuestFilter.confirmed =>
+          'Confirmed bookings will appear here.',
         _GuestFilter.paid =>
           'Confirmed, paid, and checked-in bookings will appear here.',
         _GuestFilter.checkedOut =>
@@ -364,6 +393,7 @@ class _MyRequestsState extends ConsumerState<_MyRequests> {
               (v: _GuestSort.newest, label: 'Newest'),
               (v: _GuestSort.soonestMoveIn, label: 'Soonest move-in'),
               (v: _GuestSort.highestRent, label: 'Highest rent'),
+              (v: _GuestSort.lowestRent, label: 'Lowest rent'),
             ])
               ListTile(
                 title: Text(e.label),
@@ -487,9 +517,10 @@ class _ReceivedRequestsState extends ConsumerState<_ReceivedRequests> {
 
     int countFor(_HostFilter f) => switch (f) {
           _HostFilter.all => all.length,
-          _HostFilter.neu => all.where(isNew).length,
           _HostFilter.accepted =>
             all.where((b) => b.status == BookingStatus.accepted).length,
+          _HostFilter.confirmed =>
+            all.where((b) => b.status == BookingStatus.confirmed).length,
           _HostFilter.checkedOut =>
             all.where((b) => b.status == BookingStatus.completed).length,
           _HostFilter.declined => all.where(isDeclined).length,
@@ -498,8 +529,8 @@ class _ReceivedRequestsState extends ConsumerState<_ReceivedRequests> {
     final filtered = all
         .where((b) => switch (_filter) {
               _HostFilter.all => true,
-              _HostFilter.neu => isNew(b),
               _HostFilter.accepted => b.status == BookingStatus.accepted,
+              _HostFilter.confirmed => b.status == BookingStatus.confirmed,
               _HostFilter.checkedOut => b.status == BookingStatus.completed,
               _HostFilter.declined => isDeclined(b),
             })
@@ -521,6 +552,8 @@ class _ReceivedRequestsState extends ConsumerState<_ReceivedRequests> {
         _GuestSort.soonestMoveIn => moveIn(a).compareTo(moveIn(b)),
         _GuestSort.highestRent =>
           (b.monthlyRent ?? 0).compareTo(a.monthlyRent ?? 0),
+        _GuestSort.lowestRent =>
+          (a.monthlyRent ?? 0).compareTo(b.monthlyRent ?? 0),
       };
     });
 
@@ -535,8 +568,8 @@ class _ReceivedRequestsState extends ConsumerState<_ReceivedRequests> {
         _FilterBar<_HostFilter>(
           items: const [
             (value: _HostFilter.all, label: 'All'),
-            (value: _HostFilter.neu, label: 'New'),
             (value: _HostFilter.accepted, label: 'Accepted'),
+            (value: _HostFilter.confirmed, label: 'Confirmed'),
             (value: _HostFilter.checkedOut, label: 'Checked out'),
             (value: _HostFilter.declined, label: 'Declined'),
           ],
@@ -634,6 +667,7 @@ class _ReceivedRequestsState extends ConsumerState<_ReceivedRequests> {
               (v: _GuestSort.newest, label: 'Newest'),
               (v: _GuestSort.soonestMoveIn, label: 'Soonest move-in'),
               (v: _GuestSort.highestRent, label: 'Highest rent'),
+              (v: _GuestSort.lowestRent, label: 'Lowest rent'),
             ])
               ListTile(
                 title: Text(e.label),
