@@ -10,6 +10,7 @@ class UserProfile {
     this.whatsappNumber,
     this.payoutKhaltiNumber,
     this.payoutAccountDetails,
+    this.addressType,
     this.address,
     this.profileImageUrl,
     this.bio,
@@ -28,6 +29,7 @@ class UserProfile {
   final String? whatsappNumber;
   final String? payoutKhaltiNumber;
   final String? payoutAccountDetails;
+  final AddressType? addressType;
   final String? address;
   final String? profileImageUrl;
   final String? bio;
@@ -76,6 +78,7 @@ class ProfileUpdateParams {
     this.whatsappNumber,
     this.payoutKhaltiNumber,
     this.payoutAccountDetails,
+    this.addressType,
     this.address,
     this.profileImageUrl,
     this.bio,
@@ -87,6 +90,7 @@ class ProfileUpdateParams {
   final String? whatsappNumber;
   final String? payoutKhaltiNumber;
   final String? payoutAccountDetails;
+  final AddressType? addressType;
   final String? address;
   final String? profileImageUrl;
   final String? bio;

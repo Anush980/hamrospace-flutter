@@ -36,6 +36,18 @@ class ApiEndpoints {
       '/v1/listings/$id/images/presign';
   static String listingImagesSync(String id) => '/v1/listings/$id/images/sync';
 
+  // Listing metadata (public reads)
+  static const listingTypes = '/v1/listing-types';
+  static String listingFormConfig(String id) => '/v1/listing-types/$id/form-config';
+
+  // Inquiries
+  static const inquiries = '/v1/inquiries';
+  static const myInquiries = '/v1/inquiries/me';
+  static const inquiryRequests = '/v1/inquiries/requests';
+  static String inquiryAccept(String id) => '/v1/inquiries/$id/accept';
+  static String inquiryReject(String id) => '/v1/inquiries/$id/reject';
+  static String inquiryCancel(String id) => '/v1/inquiries/$id/cancel';
+
   // Bookings
   static const bookingCreate = '/v1/bookings/create';
   static const myBookings = '/v1/bookings/me';
@@ -107,6 +119,11 @@ class ApiEndpoints {
   static String adminHomeServiceApproval(String id) =>
       '/v1/admin/home-services/$id/approval';
   static const myHomeServices = '/v1/home-services/me';
+  static String homeServiceImagePresign(String id) =>
+      '/v1/home-services/$id/image/presign';
+  static String homeServiceImageConfirm(String id) =>
+      '/v1/home-services/$id/image/confirm';
+  static String homeServiceImage(String id) => '/v1/home-services/$id/image';
 
   // Amenities
   static const amenities = '/v1/amenities';
@@ -115,4 +132,21 @@ class ApiEndpoints {
   static const adminUsers = '/v1/admin/users';
   static const adminListings = '/v1/admin/listings';
   static const adminReviews = '/v1/admin/reviews';
+  static const adminListingTypes = '/v1/admin/listing-types';
+  static const adminSpecifications = '/v1/admin/listing-types/specifications';
+  static String adminListingType(String id) => '/v1/admin/listing-types/$id';
+  static String adminListingTypeToggleActive(String id) =>
+      '/v1/admin/listing-types/$id/toggle-active';
+  static String adminListingTypeSpecifications(String id) =>
+      '/v1/admin/listing-types/$id/specifications';
+  static String adminListingTypeAmenities(String id) =>
+      '/v1/admin/listing-types/$id/amenities';
+  static String adminSpecification(String id) =>
+      '/v1/admin/listing-types/specifications/$id';
+  static String adminSpecificationToggleActive(String id) =>
+      '/v1/admin/listing-types/specifications/$id/toggle-active';
+  static String adminSpecificationLink(String linkId) =>
+      '/v1/admin/listing-types/specification-links/$linkId';
+  static String adminAmenityLink(String linkId) =>
+      '/v1/admin/listing-types/amenities/$linkId';
 }

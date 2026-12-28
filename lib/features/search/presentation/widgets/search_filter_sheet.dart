@@ -6,6 +6,7 @@ import 'package:hamrospace/core/widgets/app_button.dart';
 import 'package:hamrospace/core/widgets/filter_pill.dart';
 import 'package:hamrospace/features/amenity/presentation/providers/amenity_providers.dart';
 import 'package:hamrospace/features/listing/domain/entities/listing_enums.dart';
+import 'package:hamrospace/features/listing/presentation/providers/listing_metadata_providers.dart';
 import 'package:hamrospace/features/search/presentation/providers/search_providers.dart';
 
 /// Filters: price range, property type, and amenities.
@@ -32,7 +33,8 @@ class _SearchFilterSheetState extends ConsumerState<SearchFilterSheet> {
   static const double _maxPrice = 200000;
 
   late RangeValues _price;
-  late PropertyType? _type;
+  late String? _listingTypeId;
+  late ListingPurpose? _purpose;
   late Set<String> _amenities;
 
   @override
@@ -41,13 +43,15 @@ class _SearchFilterSheetState extends ConsumerState<SearchFilterSheet> {
     final f = ref.read(searchFilterProvider);
     _price = RangeValues(
         (f.minPrice ?? 0).toDouble(), (f.maxPrice ?? _maxPrice).toDouble());
-    _type = f.propertyType;
+    _listingTypeId = f.listingTypeId;
+    _purpose = f.purpose;
     _amenities = {...f.amenityIds};
   }
 
   void _reset() => setState(() {
         _price = const RangeValues(0, _maxPrice);
-        _type = null;
+        _listingTypeId = null;
+        _purpose = null;
         _amenities = {};
       });
 
@@ -56,7 +60,8 @@ class _SearchFilterSheetState extends ConsumerState<SearchFilterSheet> {
     ref.read(searchFilterProvider.notifier).update(current.copyWith(
           minPrice: _price.start <= 0 ? null : _price.start.round(),
           maxPrice: _price.end >= _maxPrice ? null : _price.end.round(),
-          propertyType: _type,
+          listingTypeId: _listingTypeId,
+          purpose: _purpose,
           amenityIds: _amenities.toList(),
         ));
     if (mounted) Navigator.of(context).pop();
@@ -113,18 +118,29 @@ class _SearchFilterSheetState extends ConsumerState<SearchFilterSheet> {
               ]),
             ),
             section(
-              'Property type',
+              'Purpose',
               Wrap(spacing: 8, runSpacing: 8, children: [
-                FilterPill(
-                    label: 'Any',
-                    selected: _type == null,
-                    onTap: () => setState(() => _type = null)),
-                for (final type in PropertyType.values)
-                  FilterPill(
-                      label: type.label,
-                      selected: _type == type,
-                      onTap: () => setState(() => _type = type)),
+                FilterPill(label: 'Any', selected: _purpose == null, onTap: () => setState(() => _purpose = null)),
+                for (final p in ListingPurpose.values)
+                  FilterPill(label: p.label, selected: _purpose == p, onTap: () => setState(() => _purpose = p)),
               ]),
+            ),
+            section(
+              'Property type',
+              ref.watch(listingTypesProvider).when(
+                loading: () => const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()),
+                error: (_, __) => Wrap(spacing: 8, runSpacing: 8, children: [
+                  FilterPill(label: 'Any', selected: _listingTypeId == null, onTap: () => setState(() => _listingTypeId = null)),
+                ]),
+                data: (types) => Wrap(spacing: 8, runSpacing: 8, children: [
+                  FilterPill(label: 'Any', selected: _listingTypeId == null, onTap: () => setState(() => _listingTypeId = null)),
+                  for (final type in types)
+                    FilterPill(
+                        label: type.name,
+                        selected: _listingTypeId == type.id,
+                        onTap: () => setState(() => _listingTypeId = type.id)),
+                ]),
+              ),
             ),
             section(
               'Amenities',

@@ -330,11 +330,32 @@ class _SubmitHomeServiceScreenState
             .updateMyHomeService(_existing!.id, body)
         : await ref.read(homeServiceRepositoryProvider).submitHomeService(body);
     if (!mounted) return;
-    setState(() => _saving = false);
-    res.fold((f) => _snack(f.displayMessage), (_) {
-      ref.invalidate(myHomeServicesProvider);
-      ref.invalidate(homeServicesProvider);
-      showDialog<void>(
+    HomeServiceProvider? saved = res.fold((f) {
+      _snack(f.displayMessage);
+      return null;
+    }, (d) => d);
+    if (saved == null) {
+      setState(() => _saving = false);
+      return;
+    }
+    if (_localPhotoPath != null && _localPhotoPath!.isNotEmpty) {
+      final upload = await ref.read(homeServiceRepositoryProvider).uploadImage(saved.id, _localPhotoPath!);
+      if (!mounted) return;
+      final uploaded = upload.fold((f) {
+        _snack(f.displayMessage);
+        return null;
+      }, (d) => d);
+      if (uploaded != null) saved = uploaded;
+    }
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _existing = saved;
+      _localPhotoPath = null;
+    });
+    ref.invalidate(myHomeServicesProvider);
+    ref.invalidate(homeServicesProvider);
+    showDialog<void>(
         context: context,
         barrierDismissible: false,
         builder: (ctx) => AlertDialog(
@@ -369,7 +390,6 @@ class _SubmitHomeServiceScreenState
           ],
         ),
       );
-    });
   }
 
   @override
@@ -670,6 +690,8 @@ class _SubmitHomeServiceScreenState
 
     if (_step == 1) {
       final hasLocal = _localPhotoPath != null && _localPhotoPath!.isNotEmpty;
+      final existingPhoto = _existing?.photoUrl;
+      final hasExisting = !hasLocal && existingPhoto != null && existingPhoto.trim().isNotEmpty;
 
       return Form(
         key: _formKeys[1],
@@ -694,9 +716,11 @@ class _SubmitHomeServiceScreenState
                       ? DecorationImage(
                           image: FileImage(File(_localPhotoPath!)),
                           fit: BoxFit.cover)
-                      : null,
+                      : (hasExisting
+                          ? DecorationImage(image: NetworkImage(existingPhoto), fit: BoxFit.cover)
+                          : null),
                 ),
-                child: !hasLocal
+                child: (!hasLocal && !hasExisting)
                     ? Icon(Icons.person_outline,
                         size: 40, color: context.palette.muted)
                     : null,
@@ -709,18 +733,33 @@ class _SubmitHomeServiceScreenState
                       OutlinedButton.icon(
                         onPressed: _pickPhoto,
                         icon: const Icon(Icons.add_a_photo_outlined),
-                        label: Text(hasLocal ? 'Change photo' : 'Choose photo'),
+                        label: Text((hasLocal || hasExisting) ? 'Change photo' : 'Choose photo'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: context.palette.ink,
                           side: BorderSide(color: context.palette.line),
                           minimumSize: const Size(0, 44),
                         ),
                       ),
+                      if (hasExisting && _existing != null)
+                        TextButton(
+                          onPressed: () async {
+                            final res = await ref.read(homeServiceRepositoryProvider).removeImage(_existing!.id);
+                            if (!mounted) return;
+                            res.fold((f) => _snack(f.displayMessage), (d) {
+                              setState(() => _existing = d);
+                              ref.invalidate(myHomeServicesProvider);
+                              ref.invalidate(homeServicesProvider);
+                            });
+                          },
+                          child: const Text('Remove current photo'),
+                        ),
                       const SizedBox(height: 8),
                       Text(
                         hasLocal
-                            ? 'Photo selected.'
-                            : 'Pick from camera or gallery (optional).',
+                            ? 'Photo selected. It will upload when you save.'
+                            : hasExisting
+                                ? 'Current photo stays unless you change or remove it.'
+                                : 'Pick from camera or gallery (optional).',
                         style:
                             t.bodySmall?.copyWith(color: context.palette.muted),
                       ),

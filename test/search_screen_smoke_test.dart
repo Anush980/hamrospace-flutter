@@ -6,6 +6,10 @@ import 'package:hamrospace/core/error/failure.dart';
 import 'package:hamrospace/core/result/result.dart';
 import 'package:hamrospace/core/services/location_service.dart';
 import 'package:hamrospace/core/theme/app_theme.dart';
+import 'package:hamrospace/features/amenity/domain/entities/amenity.dart';
+import 'package:hamrospace/features/amenity/presentation/providers/amenity_providers.dart';
+import 'package:hamrospace/features/listing/domain/entities/listing_metadata.dart';
+import 'package:hamrospace/features/listing/presentation/providers/listing_metadata_providers.dart';
 import 'package:hamrospace/features/search/presentation/providers/search_providers.dart';
 import 'package:hamrospace/features/search/presentation/screens/search_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,6 +33,11 @@ Future<ProviderContainer> _pumpSearch(WidgetTester tester) async {
     overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
       locationServiceProvider.overrideWithValue(const _DeniedLocationService()),
+      listingTypesProvider.overrideWith((ref) async => const [
+            ListingTypeInfo(id: 't-house', code: 'HOUSE', name: 'House'),
+            ListingTypeInfo(id: 't-room', code: 'ROOM', name: 'Room'),
+          ]),
+      amenitiesProvider.overrideWith((ref) async => const <Amenity>[]),
     ],
   );
   addTearDown(container.dispose);

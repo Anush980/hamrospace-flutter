@@ -7,8 +7,8 @@ import 'package:hamrospace/features/home_service/data/repositories/home_service_
 import 'package:hamrospace/features/home_service/domain/entities/home_service.dart';
 
 final homeServiceRepositoryProvider = Provider<HomeServiceRepository>((ref) {
-  return HomeServiceRepository(
-      HomeServiceRemoteDataSource(ref.watch(apiClientProvider)));
+  return HomeServiceRepository(HomeServiceRemoteDataSource(
+      ref.watch(apiClientProvider), ref.watch(presignedUploaderProvider)));
 });
 
 final serviceCategoriesProvider =
@@ -47,20 +47,16 @@ final myHomeServicesProvider =
 });
 
 class HomeServiceFilter {
-  const HomeServiceFilter(
-      {this.categoryId, this.q, this.radiusKm, this.sort = 'nearest'});
+  const HomeServiceFilter({this.categoryId, this.q, this.radiusKm});
   final String? categoryId;
   final String? q;
   final double? radiusKm;
-  final String sort; // nearest | price_asc | price_desc
 
-  HomeServiceFilter copyWith(
-          {String? categoryId, String? q, double? radiusKm, String? sort}) =>
+  HomeServiceFilter copyWith({String? categoryId, String? q, double? radiusKm}) =>
       HomeServiceFilter(
         categoryId: categoryId ?? this.categoryId,
         q: q ?? this.q,
         radiusKm: radiusKm ?? this.radiusKm,
-        sort: sort ?? this.sort,
       );
 
   /// Explicitly supports clearing radius (set to null = no location barrier).
@@ -68,13 +64,11 @@ class HomeServiceFilter {
           {String? categoryId,
           String? q,
           double? radiusKm,
-          bool clearRadius = false,
-          String? sort}) =>
+          bool clearRadius = false}) =>
       HomeServiceFilter(
         categoryId: categoryId ?? this.categoryId,
         q: q ?? this.q,
         radiusKm: clearRadius ? null : (radiusKm ?? this.radiusKm),
-        sort: sort ?? this.sort,
       );
 }
 
@@ -104,7 +98,6 @@ final homeServicesProvider = FutureProvider.autoDispose
         latitude: loc.point?.latitude,
         longitude: loc.point?.longitude,
         radiusKm: filter.radiusKm,
-        sort: filter.sort,
         page: const PageRequest(page: 0, size: 50),
       );
   return res.fold((f) => throw f, (p) => p.items);

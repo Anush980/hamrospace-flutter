@@ -161,7 +161,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   const SizedBox(height: 10),
                   const _QuickFilters(),
                   if ((filter.minPrice != null || filter.maxPrice != null) ||
-                      filter.propertyType != null ||
+                      filter.listingTypeId != null || filter.purpose != null || filter.bookingMode != null ||
                       filter.amenityIds.isNotEmpty ||
                       filter.latitude != null) ...[
                     const SizedBox(height: 10),

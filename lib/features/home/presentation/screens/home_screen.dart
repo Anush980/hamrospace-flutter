@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -800,6 +801,15 @@ class _PromoBannerCarouselState extends State<PromoBannerCarousel> {
     );
     final realIndex =
         widget.banners.isEmpty ? 0 : _index % widget.banners.length;
+    final cardWidth = (width - 28) - 12;
+    // Size the carousel from the real text layout so small screens and large
+    // text scaling never clip the banner content.
+    final bannerHeight = widget.banners.isEmpty
+        ? 168.0
+        : widget.banners
+            .map((b) => _measureBannerHeight(context, b, cardWidth))
+            .reduce(math.max)
+            .clamp(168.0, double.infinity);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -810,7 +820,7 @@ class _PromoBannerCarouselState extends State<PromoBannerCarousel> {
           onPointerUp: (_) => _startAutoPlay(),
           onPointerCancel: (_) => _startAutoPlay(),
           child: SizedBox(
-            height: 168,
+            height: bannerHeight,
             child: PageView.builder(
               controller: _controller,
               // Large itemCount makes the carousel loop seamlessly in both
@@ -887,50 +897,43 @@ class _BannerCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 200),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            banner.title,
-                            style: t.titleLarge?.copyWith(
-                              color: Colors.white,
-                              fontSize: 21,
-                              fontWeight: FontWeight.w800,
-                              height: 1.15,
+                    Flexible(
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 52),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              banner.title,
+                              style: _bannerTitleStyle(t),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            banner.subtitle,
-                            style: t.bodySmall?.copyWith(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              height: 1.35,
+                            const SizedBox(height: 6),
+                            Text(
+                              banner.subtitle,
+                              style: _bannerSubtitleStyle(t),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                    SizedBox(
-                      height: 38,
-                      child: ElevatedButton(
-                        onPressed: banner.onTap,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF14151A),
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          shape: const StadiumBorder(),
-                          textStyle: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                          ),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: banner.onTap,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF14151A),
+                        elevation: 0,
+                        minimumSize: const Size(0, 38),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: const StadiumBorder(),
+                        textStyle: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
                         ),
-                        child: Text(banner.cta),
                       ),
+                      child: Text(banner.cta),
                     ),
                   ],
                 ),
@@ -941,6 +944,46 @@ class _BannerCard extends StatelessWidget {
       ),
     );
   }
+}
+
+
+TextStyle? _bannerTitleStyle(TextTheme? t) => t?.titleLarge?.copyWith(
+      color: Colors.white,
+      fontSize: 21,
+      fontWeight: FontWeight.w800,
+      height: 1.15,
+    );
+
+TextStyle? _bannerSubtitleStyle(TextTheme? t) => t?.bodySmall?.copyWith(
+      color: Colors.white,
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      height: 1.35,
+    );
+
+/// Measures the banner's real content height for the given card width and the
+/// current text scale, so the PageView can grow instead of overflowing.
+double _measureBannerHeight(BuildContext context, PromoBanner banner, double cardWidth) {
+  final t = Theme.of(context).textTheme;
+  final scaler = MediaQuery.textScalerOf(context);
+  final contentWidth = (cardWidth - 40 - 52).clamp(80.0, 600.0);
+  double textHeight(String text, TextStyle? style) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout(maxWidth: contentWidth);
+    return painter.height;
+  }
+
+  final titleHeight = textHeight(banner.title, _bannerTitleStyle(t));
+  final subtitleHeight = textHeight(banner.subtitle, _bannerSubtitleStyle(t));
+  final buttonHeight = math.max(
+    38.0,
+    textHeight(banner.cta, const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)) + 20,
+  );
+  final total = 20 + titleHeight + 6 + subtitleHeight + 12 + buttonHeight + 20;
+  return total.ceilToDouble() + 2;
 }
 
 Widget _circle(double size, double alpha) => Container(

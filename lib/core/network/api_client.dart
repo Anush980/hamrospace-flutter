@@ -13,30 +13,31 @@ class ApiClient {
   final Dio _dio;
 
   Future<T> get<T>(String path,
-          {Map<String, dynamic>? query, bool auth = true, required Parser<T> parse}) =>
-      _send('GET', path, query: query, auth: auth, parse: parse);
+          {Map<String, dynamic>? query, Map<String, dynamic>? headers, bool auth = true, required Parser<T> parse}) =>
+      _send('GET', path, query: query, headers: headers, auth: auth, parse: parse);
 
   Future<T> post<T>(String path,
-          {Object? body, Map<String, dynamic>? query, bool auth = true, required Parser<T> parse}) =>
-      _send('POST', path, body: body, query: query, auth: auth, parse: parse);
+          {Object? body, Map<String, dynamic>? query, Map<String, dynamic>? headers, bool auth = true, required Parser<T> parse}) =>
+      _send('POST', path, body: body, query: query, headers: headers, auth: auth, parse: parse);
 
   Future<T> patch<T>(String path,
-          {Object? body, Map<String, dynamic>? query, bool auth = true, required Parser<T> parse}) =>
-      _send('PATCH', path, body: body, query: query, auth: auth, parse: parse);
+          {Object? body, Map<String, dynamic>? query, Map<String, dynamic>? headers, bool auth = true, required Parser<T> parse}) =>
+      _send('PATCH', path, body: body, query: query, headers: headers, auth: auth, parse: parse);
 
   Future<T> put<T>(String path,
-          {Object? body, Map<String, dynamic>? query, bool auth = true, required Parser<T> parse}) =>
-      _send('PUT', path, body: body, query: query, auth: auth, parse: parse);
+          {Object? body, Map<String, dynamic>? query, Map<String, dynamic>? headers, bool auth = true, required Parser<T> parse}) =>
+      _send('PUT', path, body: body, query: query, headers: headers, auth: auth, parse: parse);
 
   Future<T> delete<T>(String path,
-          {Map<String, dynamic>? query, bool auth = true, required Parser<T> parse}) =>
-      _send('DELETE', path, query: query, auth: auth, parse: parse);
+          {Map<String, dynamic>? query, Map<String, dynamic>? headers, bool auth = true, required Parser<T> parse}) =>
+      _send('DELETE', path, query: query, headers: headers, auth: auth, parse: parse);
 
   Future<T> _send<T>(
     String method,
     String path, {
     Object? body,
     Map<String, dynamic>? query,
+    Map<String, dynamic>? headers,
     required bool auth,
     required Parser<T> parse,
   }) async {
@@ -47,6 +48,7 @@ class ApiClient {
         queryParameters: query,
         options: Options(
           method: method,
+          headers: headers,
           extra: {AuthInterceptor.skipAuthKey: !auth},
         ),
       );

@@ -32,6 +32,8 @@ import 'package:hamrospace/features/review/presentation/providers/review_provide
 import 'package:hamrospace/features/review/presentation/widgets/review_card.dart';
 import 'package:hamrospace/features/review/presentation/widgets/review_sheet.dart';
 import 'package:hamrospace/features/saved/presentation/providers/saved_providers.dart';
+import 'package:hamrospace/features/inquiry/domain/entities/inquiry.dart';
+import 'package:hamrospace/features/inquiry/presentation/providers/inquiry_providers.dart';
 
 /// Public listing page. Guests see the area only; the exact address unlocks after a booking is
 /// accepted. "Reserve" opens the checkout (details, then payment).
@@ -87,6 +89,19 @@ class ListingDetailScreen extends ConsumerWidget {
   }
 }
 
+IconData _specIcon(String code) => switch (code) {
+      'bedrooms' => Icons.bed_outlined,
+      'bathrooms' => Icons.bathtub_outlined,
+      'beds' => Icons.single_bed_outlined,
+      'max_guests' => Icons.group_outlined,
+      'area_sqft' || 'land_area' => Icons.square_foot_rounded,
+      'floor' => Icons.stairs_outlined,
+      'road_width_ft' => Icons.add_road_outlined,
+      'facing' => Icons.explore_outlined,
+      'room_type' => Icons.meeting_room_outlined,
+      _ => Icons.info_outline,
+    };
+
 class _Page extends ConsumerWidget {
   const _Page({required this.listing});
   final ListingDetail listing;
@@ -109,6 +124,45 @@ class _Page extends ConsumerWidget {
     context.push(AppRoutes.checkout(listing.id));
   }
 
+  Future<void> _askInquiry(BuildContext context, WidgetRef ref) async {
+    final auth = ref.read(authControllerProvider);
+    if (isListingOwner(listing, auth.user?.email)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This is your listing.')));
+      return;
+    }
+    if (auth.status != AuthStatus.authenticated) {
+      context.push(AppRoutes.loginWith(AppRoutes.listing(listing.id)));
+      return;
+    }
+    final message = TextEditingController();
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Ask about this place', style: Theme.of(ctx).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text('Send a message or visit request. The host can accept to share exact location.', style: Theme.of(ctx).textTheme.bodySmall),
+          const SizedBox(height: 12),
+          TextField(controller: message, maxLines: 4, decoration: const InputDecoration(hintText: 'Message (optional)', border: OutlineInputBorder())),
+          const SizedBox(height: 12),
+          SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Send inquiry'))),
+        ]),
+      ),
+    );
+    if (sent != true || !context.mounted) return;
+    final res = await ref.read(createInquiryProvider)(InquiryCreateParams(listingId: listing.id, message: message.text.trim().isEmpty ? null : message.text.trim()));
+    if (!context.mounted) return;
+    res.fold(
+      (f) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(f.displayMessage))),
+      (_) {
+        refreshInquiries(ref);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Inquiry sent.')));
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
@@ -123,21 +177,18 @@ class _Page extends ConsumerWidget {
     final hasRating = l.averageRating != null && l.reviewCount > 0;
 
     final facts = <(IconData, String, String)>[
-      if (l.bedrooms != null)
-        (
-          Icons.bed_outlined,
-          '${l.bedrooms}',
-          l.bedrooms == 1 ? 'Bedroom' : 'Bedrooms'
-        ),
-      if (l.bathrooms != null)
+      ...l.specifications.where((s) => s.highlight || s.numberValue != null || s.displayValue != null).take(6).map((s) => (
+            _specIcon(s.code),
+            s.displayValue ?? '${s.value ?? ''}',
+            s.name,
+          )),
+      if (l.specifications.isEmpty && l.bedrooms != null)
+        (Icons.bed_outlined, '${l.bedrooms}', l.bedrooms == 1 ? 'Bedroom' : 'Bedrooms'),
+      if (l.specifications.isEmpty && l.bathrooms != null)
         (Icons.bathtub_outlined, _trim(l.bathrooms!), 'Bath'),
-      if (l.maxGuests != null)
-        (
-          Icons.group_outlined,
-          '${l.maxGuests}',
-          l.maxGuests == 1 ? 'Guest' : 'Guests'
-        ),
-      if (l.areaSqFt != null)
+      if (l.specifications.isEmpty && l.maxGuests != null)
+        (Icons.group_outlined, '${l.maxGuests}', l.maxGuests == 1 ? 'Guest' : 'Guests'),
+      if (l.specifications.isEmpty && l.areaSqFt != null)
         (Icons.square_foot_rounded, formatNumber(l.areaSqFt!), 'sq ft'),
     ];
 
@@ -255,8 +306,9 @@ class _Page extends ConsumerWidget {
                         const AppTag('Verified host', verifiedHost: true),
                       if (l.negotiable)
                         const AppTag('Negotiable', verified: true),
-                      AppTag(l.propertyType.label),
-                      AppTag(l.roomType.label),
+                      AppTag(l.typeLabel),
+                      AppTag(l.isForSale ? 'For sale' : 'For rent'),
+                      if (l.bookingMode != null) AppTag(l.bookingMode!.label),
                     ]),
                     const SizedBox(height: 12),
                     Text(l.title, style: t.headlineLarge),
@@ -436,9 +488,11 @@ class _Page extends ConsumerWidget {
                           : 'You already have an active booking for this listing.')
                       : !l.isBookable
                           ? unavailableNote
-                          : (l.bookingMode == BookingMode.direct
-                              ? 'Direct booking: contact shared instantly. Call host to confirm${l.negotiable ? ' or negotiate price.' : '.'}'
-                              : 'Contact details are shared after booking${l.negotiable ? ' (price negotiable).' : '.'}');
+                          : (l.bookingMode == BookingMode.inquiry
+                              ? 'Send an inquiry or visit request. Exact location is shared after the host accepts.'
+                              : l.bookingMode == BookingMode.direct
+                                  ? 'Direct booking: contact shared instantly. Call host to confirm${l.negotiable ? ' or negotiate price.' : '.'}'
+                                  : 'Contact details are shared after booking${l.negotiable ? ' (price negotiable).' : '.'}');
 
                   return Padding(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
@@ -469,10 +523,14 @@ class _Page extends ConsumerWidget {
                           else if (l.isBookable)
                             Expanded(
                               child: AppButton(
-                                label: l.bookingMode == BookingMode.direct
-                                    ? 'Book now'
-                                    : 'Request to book',
-                                onPressed: () => _reserve(context, ref),
+                                label: l.bookingMode == BookingMode.inquiry
+                                    ? 'Ask / visit'
+                                    : l.bookingMode == BookingMode.direct
+                                        ? 'Book now'
+                                        : 'Request to book',
+                                onPressed: () => l.bookingMode == BookingMode.inquiry
+                                    ? _askInquiry(context, ref)
+                                    : _reserve(context, ref),
                               ),
                             )
                           else
@@ -1289,7 +1347,7 @@ class _RecommendedListingsSection extends ConsumerWidget {
                 child: Text(
                   listing.hasLocation
                       ? 'Other places around ${listing.displayArea}'
-                      : 'Similar ${listing.propertyType.label.toLowerCase()}s you might like',
+                      : 'Similar ${listing.typeLabel.toLowerCase()}s you might like',
                   style: t.bodySmall?.copyWith(color: p.muted),
                 ),
               ),

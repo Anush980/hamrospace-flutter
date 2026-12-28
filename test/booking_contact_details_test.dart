@@ -91,7 +91,8 @@ void main() {
         scrollable: scrollable);
     expect(find.text('Host contact'), findsOneWidget);
     expect(find.text('Ramesh Karki'), findsOneWidget);
-    expect(find.text('+977-9800000001'), findsOneWidget);
+    // The number appears in the contact card and as the WhatsApp fallback row.
+    expect(find.text('+977-9800000001'), findsWidgets);
     expect(find.text('Call host'), findsOneWidget);
 
     await tester.scrollUntilVisible(
@@ -305,12 +306,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text('Guest contact'), 300,
+        scrollable: scrollable);
     expect(find.text('Guest contact'), findsOneWidget);
     expect(find.text('Sita Gurung'), findsOneWidget);
-    expect(find.text('+977-9800000002'), findsOneWidget);
+    // The number appears in the contact card and as the WhatsApp fallback row.
+    expect(find.text('+977-9800000002'), findsWidgets);
     expect(find.text('sita@hamrospace.dev'), findsOneWidget);
     expect(find.text('Call guest'), findsOneWidget);
-    expect(find.text('Email guest'), findsOneWidget);
+    expect(find.byTooltip('Email guest'), findsOneWidget);
   });
 
   testWidgets('contact details stay hidden when booking is still requested',

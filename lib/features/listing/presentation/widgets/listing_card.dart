@@ -57,7 +57,7 @@ class ListingCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          listing.propertyType.label,
+                          listing.typeLabel,
                           style: t.labelMedium?.copyWith(fontSize: 12, color: p.canvas),
                         ),
                       ),
@@ -98,7 +98,7 @@ class ListingCard extends StatelessWidget {
                     Wrap(spacing: 6, runSpacing: 6, children: [
                       if (listing.verified) const AppTag('Verified host', verifiedHost: true),
                       if (listing.negotiable) const AppTag('Negotiable', verified: true),
-                      AppTag(listing.roomType.label),
+                      if (listing.specifications.isEmpty) AppTag(listing.roomType.label) else AppTag(listing.isForSale ? 'For sale' : 'For rent'),
                       ...extraTags,
                     ]),
                     const SizedBox(height: 10),
