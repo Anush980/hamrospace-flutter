@@ -2161,6 +2161,11 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
 
   // -------------------------------------------------------------- step: type
 
+  double _typeTileHeightFor(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0);
+    return 62 + (scale - 1) * 42;
+  }
+
   Widget _typeStep(
     AppPalette p,
     TextTheme t,
@@ -2180,9 +2185,9 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
       typesAsync.when(
         loading: () => GridView.count(
           crossAxisCount: 2,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 0.85,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          mainAxisExtent: _typeTileHeightFor(context),
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           children: [for (var i = 0; i < 6; i++) const _SkeletonTile()],
@@ -2218,9 +2223,9 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
           }
           return GridView.count(
             crossAxisCount: 2,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 0.85,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            mainAxisExtent: _typeTileHeightFor(context),
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             children: [

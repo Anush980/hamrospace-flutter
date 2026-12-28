@@ -68,13 +68,12 @@ class _TypeTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
                 children: [
-                  Icon(icon, size: 28, color: selected ? p.ink : p.muted),
-                  Flexible(
+                  Icon(icon, size: 24, color: selected ? p.ink : p.muted),
+                  const SizedBox(width: 10),
+                  Expanded(
                     child: Text(
                       label,
                       maxLines: 2,
