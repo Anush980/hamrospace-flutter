@@ -13,6 +13,7 @@ import 'package:hamrospace/features/listing/domain/entities/listing.dart';
 import 'package:hamrospace/features/listing/domain/entities/listing_enums.dart';
 import 'package:hamrospace/features/listing/domain/entities/listing_metadata.dart';
 import 'package:hamrospace/features/listing/presentation/providers/listing_metadata_providers.dart';
+import 'package:hamrospace/features/auth/presentation/providers/auth_controller.dart';
 import 'package:hamrospace/features/listing/presentation/screens/add_listing_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -79,6 +80,7 @@ Future<void> _pump(
   final prefs = await SharedPreferences.getInstance();
   final overrides = <Override>[
     ..._baseOverrides(),
+    currentUserKeyProvider.overrideWithValue('test@example.com'),
     sharedPreferencesProvider.overrideWithValue(prefs),
   ];
   if (types != null) {

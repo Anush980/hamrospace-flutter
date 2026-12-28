@@ -32,7 +32,8 @@ import 'package:hamrospace/features/listing/presentation/util/listing_templates.
 import 'package:hamrospace/features/profile/presentation/providers/profile_providers.dart';
 import 'package:hamrospace/core/utils/image_pick.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:hamrospace/features/auth/presentation/providers/auth_controller.dart';
+import 'package:hamrospace/features/listing/data/listing_draft_store.dart';
 
 part 'add_listing_widgets.dart';
 
@@ -55,7 +56,6 @@ enum _WizardStep { type, guestAccess, location, basics, amenities, photos, title
 
 class _AddListingScreenState extends ConsumerState<AddListingScreen> {
   static const _maxPhotos = 10;
-  static const _draftKey = 'add_listing_draft_v2';
 
   bool get _editing => widget.initial != null;
 
@@ -136,7 +136,9 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
 
   // local draft autosave
   bool _draftRestoring = false;
+  bool _draftReady = false;
   String? _lastSavedDraft;
+  String? _draftUserKey;
 
   ListingFormConfig? _formConfig;
   bool _removedTypeNotice = false;
@@ -430,7 +432,12 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
     final initial = widget.initial;
     if (initial == null) {
       _applyDefaults();
-      _loadDraft();
+      _draftUserKey = ref.read(currentUserKeyProvider);
+      if (_draftUserKey == null || _draftUserKey!.isEmpty) {
+        _draftReady = true;
+      } else {
+        _loadDraft();
+      }
     } else {
       _prefill(initial);
       // Editing starts on the review screen: tap Change on a section to edit it.
@@ -1266,8 +1273,9 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
     }
   }
 
-  void _finish(String message) {
-    _clearDraft();
+  Future<void> _finish(String message) async {
+    await _clearDraft();
+    if (!mounted) return;
     ref.invalidate(myListingsProvider);
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
@@ -1286,41 +1294,59 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
         'listingTypeId': _listingTypeId,
         'purpose': _purpose.name,
         'space': _space.name,
+        'roomTypeValue': _specValues['room_type'],
         'lat': _lat,
         'lng': _lng,
         'address': _address.text,
         'area': _area.text,
+        'areaEdited': _areaEdited,
         'bedrooms': _bedrooms,
         'beds': _beds,
         'bathrooms': _bathrooms,
         'guests': _guests,
         'furnished': _furnished,
+        'tagline': _tagline.text,
         'title': _title.text,
         'titleEdited': _titleEdited,
         'description': _description.text,
         'descriptionEdited': _descriptionEdited,
         'rent': _rent.text,
+        'pricing': _pricing?.name,
         'bookingMode': _bookingMode.name,
+        'bookingModeTouched': _bookingModeTouched,
+        'negotiable': _negotiable,
+        'isThirdParty': _isThirdParty,
+        'thirdPartyTouched': _thirdPartyTouched,
+        'customHostContact': _customHostContact,
+        'contactName': _contactName.text,
+        'contactPhone': _contactPhone.text,
+        'contactWhatsapp': _contactWhatsapp.text,
+        'minStay': _minStay,
+        'depositMonths': _depositMonths,
         'amenities': _amenities.toList(),
+        'rules': _rules.toList(),
+        'customRules': _customRuleList,
         'specValues': _specValues,
         'specTexts': {
           for (final e in _specControllers.entries) e.key: e.value.text
         },
         'roadWidthUnit': _roadWidthUnit,
+        'photos': [
+          for (final p in _photos)
+            if (p.localPath != null) p.localPath!,
+        ],
         'step': _safeStep,
       };
 
   Future<void> _saveDraft() async {
-    if (_draftRestoring || _editing || _allowPop) return;
-    final encoded = jsonEncode(_draftJson());
+    if (!_draftReady || _draftRestoring || _editing || _allowPop) return;
+    final userKey = _draftUserKey;
+    if (userKey == null || userKey.isEmpty) return;
+    final json = _draftJson();
+    final encoded = jsonEncode(json);
     if (encoded == _lastSavedDraft) return;
     _lastSavedDraft = encoded;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_draftKey, encoded);
-    } catch (_) {
-      // Autosave is best-effort; never block the wizard for storage errors.
-    }
+    await ref.read(listingDraftStoreProvider).save(userKey, json);
   }
 
   void _scheduleSave() {
@@ -1331,68 +1357,220 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
 
   Future<void> _clearDraft() async {
     _lastSavedDraft = null;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_draftKey);
-    } catch (_) {}
+    _draftReady = false;
+    final userKey = _draftUserKey;
+    if (userKey == null || userKey.isEmpty) return;
+    await ref.read(listingDraftStoreProvider).discard(userKey);
   }
 
   Future<void> _loadDraft() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_draftKey);
-      if (raw == null || raw.isEmpty || !mounted) return;
-      final m = jsonDecode(raw) as Map<String, dynamic>;
-      _draftRestoring = true;
-      setState(() {
-        _type = _legacyForCode('${m['type'] ?? ''}');
-        _listingTypeId = m['listingTypeId'] as String?;
-        _purpose = ListingPurpose.values.firstWhere(
-          (p) => p.name == m['purpose'],
-          orElse: () => ListingPurpose.forRent,
-        );
-        _space = RoomType.values.firstWhere(
-          (s) => s.name == m['space'],
-          orElse: () => RoomType.entirePlace,
-        );
-        _lat = (m['lat'] as num?)?.toDouble();
-        _lng = (m['lng'] as num?)?.toDouble();
-        _address.text = '${m['address'] ?? ''}';
-        _area.text = '${m['area'] ?? ''}';
-        _areaEdited = _area.text.isNotEmpty;
-        _bedrooms = (m['bedrooms'] as num?)?.toInt() ?? _bedrooms;
-        _beds = (m['beds'] as num?)?.toInt() ?? _beds;
-        _bathrooms = (m['bathrooms'] as num?)?.toInt() ?? _bathrooms;
-        _guests = (m['guests'] as num?)?.toInt() ?? _guests;
-        _furnished = '${m['furnished'] ?? _furnished}';
-        _title.text = '${m['title'] ?? ''}';
-        _titleEdited = m['titleEdited'] == true;
-        _description.text = '${m['description'] ?? ''}';
-        _descriptionEdited = m['descriptionEdited'] == true;
-        _draftGenerated = _title.text.isNotEmpty || _description.text.isNotEmpty;
-        _rent.text = '${m['rent'] ?? ''}';
-        _bookingMode = BookingMode.values.firstWhere(
-          (b) => b.name == m['bookingMode'],
-          orElse: () => BookingMode.direct,
-        );
-        _amenities
-          ..clear()
-          ..addAll((m['amenities'] as List? ?? const []).map((e) => '$e'));
-        _specValues
-          ..clear()
-          ..addAll((m['specValues'] as Map? ?? const {}).map(
-              (k, v) => MapEntry('$k', v as Object)));
-        for (final e in (m['specTexts'] as Map? ?? const {}).entries) {
-          _controllerFor('${e.key}').text = '${e.value}';
-        }
-        _roadWidthUnit = '${m['roadWidthUnit'] ?? _roadWidthUnit}';
-        _step = (m['step'] as num?)?.toInt() ?? 0;
-      });
-      _draftRestoring = false;
-      _lastSavedDraft = raw;
-    } catch (_) {
-      _draftRestoring = false;
+    final userKey = _draftUserKey;
+    if (userKey == null || userKey.isEmpty) return;
+    final saved = await ref.read(listingDraftStoreProvider).load(userKey);
+    if (!mounted) return;
+    if (saved == null) {
+      _draftReady = true;
+      return;
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _promptSavedDraft(saved);
+    });
+  }
+
+  Future<void> _promptSavedDraft(Map<String, dynamic> saved) async {
+    if (!mounted) return;
+    final continueDraft = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text('Saved draft', style: Theme.of(ctx).textTheme.titleLarge),
+        content: Text(
+          'You have a saved listing draft. Continue where you left off or start a new listing?',
+          style: Theme.of(ctx).textTheme.bodyMedium,
+        ),
+        actions: [
+          TextButton(
+            key: const Key('draft-start-new'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Start new'),
+          ),
+          FilledButton(
+            key: const Key('draft-continue'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Continue draft'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (continueDraft == true) {
+      _restoreDraft(saved);
+      return;
+    }
+    if (continueDraft == false) {
+      final deleteDraft = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Start a new listing?', style: Theme.of(ctx).textTheme.titleLarge),
+          content: Text(
+            'The saved draft and its copied photos will be deleted.',
+            style: Theme.of(ctx).textTheme.bodyMedium,
+          ),
+          actions: [
+            TextButton(
+              key: const Key('draft-keep'),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Keep draft'),
+            ),
+            FilledButton(
+              key: const Key('draft-delete'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Delete draft'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (deleteDraft == true) {
+        await _clearDraft();
+        if (mounted) {
+          _draftReady = true;
+          _restoreFreshState();
+        }
+      } else if (mounted) {
+        _promptSavedDraft(saved);
+      }
+    }
+  }
+
+  void _restoreFreshState() {
+    setState(() {
+      _listingTypeId = null;
+      _purpose = ListingPurpose.forRent;
+      _space = RoomType.entirePlace;
+      _guestAccessChosen = false;
+      _lat = null;
+      _lng = null;
+      _address.clear();
+      _area.clear();
+      _areaEdited = false;
+      _bedrooms = 0;
+      _beds = 0;
+      _bathrooms = 0;
+      _guests = 0;
+      _furnished = 'Unfurnished';
+      _specValues.clear();
+      for (final c in _specControllers.values) {
+        c.clear();
+      }
+      _title.clear();
+      _tagline.clear();
+      _description.clear();
+      _titleEdited = false;
+      _descriptionEdited = false;
+      _draftGenerated = false;
+      _rent.clear();
+      _pricing = null;
+      _bookingModeTouched = false;
+      _negotiable = false;
+      _isThirdParty = false;
+      _thirdPartyTouched = false;
+      _customHostContact = false;
+      _contactName.clear();
+      _contactPhone.clear();
+      _contactWhatsapp.clear();
+      _depositMonths = 0;
+      _minStay = 0;
+      _photos.clear();
+      _amenities.clear();
+      _rules.clear();
+      _customRuleList.clear();
+      _step = 0;
+      _failure = null;
+    });
+    _scheduleSave();
+  }
+
+  void _restoreDraft(Map<String, dynamic> m) {
+    _draftRestoring = true;
+    setState(() {
+      _type = _legacyForCode('${m['type'] ?? ''}');
+      _listingTypeId = m['listingTypeId'] as String?;
+      _purpose = ListingPurpose.values.firstWhere(
+        (p) => p.name == m['purpose'],
+        orElse: () => ListingPurpose.forRent,
+      );
+      _space = RoomType.values.firstWhere(
+        (s) => s.name == m['space'],
+        orElse: () => RoomType.entirePlace,
+      );
+      _guestAccessChosen = m['roomTypeValue'] != null;
+      _lat = (m['lat'] as num?)?.toDouble();
+      _lng = (m['lng'] as num?)?.toDouble();
+      _address.text = '${m['address'] ?? ''}';
+      _area.text = '${m['area'] ?? ''}';
+      _areaEdited = m['areaEdited'] == true || _area.text.isNotEmpty;
+      _bedrooms = (m['bedrooms'] as num?)?.toInt() ?? 0;
+      _beds = (m['beds'] as num?)?.toInt() ?? 0;
+      _bathrooms = (m['bathrooms'] as num?)?.toInt() ?? 0;
+      _guests = (m['guests'] as num?)?.toInt() ?? 0;
+      _furnished = '${m['furnished'] ?? 'Unfurnished'}';
+      _tagline.text = '${m['tagline'] ?? ''}';
+      _title.text = '${m['title'] ?? ''}';
+      _titleEdited = m['titleEdited'] == true;
+      _description.text = '${m['description'] ?? ''}';
+      _descriptionEdited = m['descriptionEdited'] == true;
+      _draftGenerated = _title.text.isNotEmpty || _description.text.isNotEmpty;
+      _rent.text = '${m['rent'] ?? ''}';
+      if (m['pricing'] is String) {
+        _pricing = PricingType.values.where((p) => p.name == m['pricing']).firstOrNull;
+      } else {
+        _pricing = null;
+      }
+      _bookingMode = BookingMode.values.firstWhere(
+        (b) => b.name == m['bookingMode'],
+        orElse: () => BookingMode.direct,
+      );
+      _bookingModeTouched = m['bookingModeTouched'] == true;
+      _negotiable = m['negotiable'] == true;
+      _isThirdParty = m['isThirdParty'] == true;
+      _thirdPartyTouched = m['thirdPartyTouched'] == true;
+      _customHostContact = m['customHostContact'] == true;
+      _contactName.text = '${m['contactName'] ?? ''}';
+      _contactPhone.text = '${m['contactPhone'] ?? ''}';
+      _contactWhatsapp.text = '${m['contactWhatsapp'] ?? ''}';
+      _minStay = (m['minStay'] as num?)?.toInt() ?? 0;
+      _depositMonths = (m['depositMonths'] as num?)?.toInt() ?? 0;
+      _amenities
+        ..clear()
+        ..addAll((m['amenities'] as List? ?? const []).map((e) => '$e'));
+      _rules
+        ..clear()
+        ..addAll((m['rules'] as List? ?? const []).map((e) => '$e'));
+      _customRuleList
+        ..clear()
+        ..addAll((m['customRules'] as List? ?? const []).map((e) => '$e'));
+      _specValues
+        ..clear()
+        ..addAll((m['specValues'] as Map? ?? const {}).map(
+            (k, v) => MapEntry('$k', v as Object)));
+      if (m['roomTypeValue'] is String) {
+        _specValues['room_type'] = '${m['roomTypeValue']}';
+      }
+      for (final e in (m['specTexts'] as Map? ?? const {}).entries) {
+        _controllerFor('${e.key}').text = '${e.value}';
+      }
+      _roadWidthUnit = '${m['roadWidthUnit'] ?? _roadWidthUnit}';
+      _photos
+        ..clear()
+        ..addAll((m['photos'] as List? ?? const [])
+            .map((e) => _PhotoDraft.local('$e')));
+      _step = (m['step'] as num?)?.toInt() ?? 0;
+      _step = _safeStep;
+    });
+    _draftRestoring = false;
+    _draftReady = true;
+    _lastSavedDraft = jsonEncode(_draftJson());
   }
 
   // ------------------------------------------------------------------- photos
@@ -1401,17 +1579,27 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
     final picked = await pickImages(context, maxWidth: 1600, imageQuality: 85);
     if (picked.isEmpty || !mounted) return;
     var skipped = 0;
+    final store = ref.read(listingDraftStoreProvider);
+    final copied = <String>[];
+    for (final x in picked) {
+      if (_photos.length + copied.length >= _maxPhotos) {
+        skipped++;
+        continue;
+      }
+      if (imageContentType(x.path) == null) {
+        skipped++;
+        continue;
+      }
+      final userKey = _draftUserKey;
+      final path = userKey == null || userKey.isEmpty
+          ? x.path
+          : (await store.copyPhoto(userKey, x.path) ?? x.path);
+      copied.add(path);
+    }
+    if (!mounted) return;
     setState(() {
-      for (final x in picked) {
-        if (_photos.length >= _maxPhotos) {
-          skipped++;
-          continue;
-        }
-        if (imageContentType(x.path) == null) {
-          skipped++;
-          continue;
-        }
-        _photos.add(_PhotoDraft.local(x.path));
+      for (final path in copied) {
+        _photos.add(_PhotoDraft.local(path));
       }
     });
     _scheduleSave();
@@ -2432,9 +2620,26 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
 
   Widget _photoImage(_PhotoDraft photo, AppPalette p) {
     final path = photo.localPath;
-    return path != null
-        ? Image.file(File(path), fit: BoxFit.cover)
-        : CachedNetworkImage(
+    if (path != null) {
+      final file = File(path);
+      if (!file.existsSync()) {
+        return Container(
+          color: p.surfaceAlt,
+          alignment: Alignment.center,
+          child: Icon(Icons.broken_image_outlined, color: p.muted),
+        );
+      }
+      return Image.file(
+        file,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Container(
+          color: p.surfaceAlt,
+          alignment: Alignment.center,
+          child: Icon(Icons.broken_image_outlined, color: p.muted),
+        ),
+      );
+    }
+    return CachedNetworkImage(
             imageUrl: resolveMediaUrl(photo.existing!.imageUrl),
             fit: BoxFit.cover,
             placeholder: (_, __) => Container(color: p.surfaceAlt),
