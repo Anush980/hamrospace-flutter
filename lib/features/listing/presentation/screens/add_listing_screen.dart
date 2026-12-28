@@ -84,10 +84,10 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
   final _address = TextEditingController();
   final _area = TextEditingController();
   bool _areaEdited = false;
-  int _bedrooms = 1;
-  int _beds = 1;
-  int _bathrooms = 1;
-  int _guests = 1;
+  int _bedrooms = 0;
+  int _beds = 0;
+  int _bathrooms = 0;
+  int _guests = 0;
   String _furnished = 'Unfurnished';
   final Map<String, Object> _specValues = {};
   final Map<String, TextEditingController> _specControllers = {};
@@ -478,21 +478,31 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
   }
 
   void _applyDefaults([ListingTypeInfo? info]) {
-    final t = ListingTemplates.of(_type, _space);
-    _bedrooms = t.bedrooms;
-    _beds = t.beds;
-    _bathrooms = t.bathrooms;
-    _guests = t.guests;
-    _minStay = t.minStayMonths;
+    // Only safe defaults: booking mode + safe unit/furnishing/availability
+    // values are filled from backend options when config loads. Never default
+    // price, area, counts or location.
     _depositMonths = 0;
     final modes = info?.allowedBookingModes ?? _allowedBookingModes;
     if (modes.isNotEmpty && !modes.contains(_bookingMode)) {
       _bookingMode = modes.first;
     }
-    if (modes.length == 1 && modes.first == BookingMode.inquiry) {
-      _pricing = null;
-      _specValues.putIfAbsent('land_unit', () => 'Sq. Ft.');
+  }
+
+  void _applyConfigSafeDefaults(ListingFormConfig? cfg) {
+    if (cfg == null) return;
+    for (final spec in cfg.specifications) {
+      if (spec.options.isEmpty) continue;
+      final isUnit = spec.code.endsWith('_unit') || spec.code == 'land_unit';
+      final isFurnishing = spec.code == 'furnished';
+      if (!isUnit && !isFurnishing) continue;
+      if ((_specValues[spec.code]?.toString() ?? '').trim().isNotEmpty) continue;
+      final preferred = isFurnishing
+          ? (spec.options.where((o) => o.toLowerCase().contains('unfurnished')).firstOrNull ??
+              spec.options.first)
+          : spec.options.first;
+      _specValues[spec.code] = preferred;
     }
+    if ((_furnished.trim().isEmpty)) _furnished = 'Unfurnished';
   }
 
   void _prefill(ListingDetail l) {
@@ -745,7 +755,11 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
       final value = _specValues[spec.code]?.toString().trim() ??
           _specControllers[spec.code]?.text.trim() ??
           '';
-      if (value.isEmpty) missing.add(spec.name);
+      if (value.isEmpty) {
+        missing.add(spec.name);
+      } else if (spec.inputType == SpecInputType.number && num.tryParse(value) == null) {
+        missing.add('${spec.name} (enter a number)');
+      }
     }
     return missing;
   }
@@ -1449,6 +1463,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
         ? const AsyncData<ListingFormConfig?>(null)
         : ref.watch(listingFormConfigProvider(_listingTypeId!));
     _formConfig = configAsync.valueOrNull;
+    _applyConfigSafeDefaults(_formConfig);
 
     final total = _steps.length;
     final current = _currentStep;
@@ -2074,6 +2089,24 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
       if (s.code == 'negotiable') continue;
       if (s.code == 'land_unit') continue; // rendered beside land_area
       if (widgets.isNotEmpty) widgets.add(const SizedBox(height: 14));
+      final required = s.required;
+      final inputLabel = required ? '${s.name} *' : s.name;
+      String? errorText;
+      final selected = _specValues[s.code]?.toString();
+      final textValue = _specControllers[s.code]?.text.trim() ?? '';
+      if (required) {
+        if (s.inputType == SpecInputType.select) {
+          if ((selected ?? '').trim().isEmpty) errorText = '${s.name} is required.';
+        } else if (s.inputType == SpecInputType.number) {
+          if (textValue.isEmpty) {
+            errorText = '${s.name} is required.';
+          } else if (num.tryParse(textValue) == null) {
+            errorText = 'Enter a valid number.';
+          }
+        } else if (textValue.isEmpty && (selected ?? '').trim().isEmpty) {
+          errorText = '${s.name} is required.';
+        }
+      }
 
       if (const {'bedrooms', 'beds', 'bathrooms', 'max_guests', 'floor'}.contains(s.code) &&
           s.inputType == SpecInputType.number) {
@@ -2089,8 +2122,10 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
           key: Key('wizard-${s.code == 'max_guests' ? 'guests' : s.code}-stepper'),
           label: s.name,
           value: value,
-          min: s.code == 'max_guests' ? 1 : 0,
+          min: 0,
           max: s.code == 'max_guests' ? 30 : 50,
+          required: required,
+          errorText: required && value <= 0 ? '${s.name} is required.' : null,
           onChanged: (v) {
             setState(() {
               switch (s.code) {
@@ -2129,6 +2164,11 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
                 key: Key('wizard-spec-${s.code}'),
                 label: s.name,
                 controller: _controllerFor(s.code),
+                required: required,
+                errorText: required && _controllerFor(s.code).text.trim().isEmpty
+                    ? '${s.name} is required.'
+                    : null,
+                onChanged: (_) => setState(() {}),
                 keyboardType: s.inputType == SpecInputType.number
                     ? TextInputType.number
                     : TextInputType.text,
@@ -2162,6 +2202,9 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
                 key: Key('wizard-spec-${s.code}'),
                 label: s.name,
                 controller: _controllerFor(s.code),
+                required: required,
+                errorText: errorText,
+                onChanged: (_) => setState(() {}),
                 keyboardType: TextInputType.number,
               ),
             ),
@@ -2190,7 +2233,8 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
         widgets.add(DropdownButtonFormField<String>(
           key: Key('wizard-spec-${s.code}'),
           value: (current != null && options.contains(current)) ? current : null,
-          decoration: InputDecoration(labelText: s.name),
+          decoration: InputDecoration(
+              labelText: inputLabel, errorText: errorText),
           items: [for (final o in options) DropdownMenuItem(value: o, child: Text(o))],
           onChanged: (v) => setState(() => _setSpec(s.code, v ?? '')),
         ));
@@ -2198,21 +2242,40 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
       }
 
       if (s.inputType == SpecInputType.select && s.options.isNotEmpty) {
-        widgets.add(_SpecChoiceRow(
-          key: Key('wizard-spec-${s.code}'),
-          label: s.name,
-          options: s.options,
-          value: _specValues[s.code]?.toString(),
-          onChanged: (v) => _setSpec(s.code, v),
-        ));
+        if (s.options.length > 3) {
+          widgets.add(DropdownButtonFormField<String>(
+            key: Key('wizard-spec-${s.code}'),
+            value: (selected != null && s.options.contains(selected)) ? selected : null,
+            decoration: InputDecoration(
+                labelText: inputLabel, errorText: errorText),
+            items: [
+              for (final o in s.options)
+                DropdownMenuItem(value: o, child: Text(o, overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: (v) => _setSpec(s.code, v ?? ''),
+          ));
+        } else {
+          widgets.add(_SpecChoiceRow(
+            key: Key('wizard-spec-${s.code}'),
+            label: s.name,
+            required: required,
+            errorText: errorText,
+            options: s.options,
+            value: selected,
+            onChanged: (v) => _setSpec(s.code, v),
+          ));
+        }
       } else {
         widgets.add(_SpecTextField(
           key: Key('wizard-spec-${s.code}'),
           label: s.name,
           unit: s.unit,
           controller: _controllerFor(s.code),
+          required: required,
+          errorText: errorText,
+          onChanged: (_) => setState(() {}),
           keyboardType: s.inputType == SpecInputType.number
-              ? TextInputType.number
+              ? const TextInputType.numberWithOptions(decimal: true)
               : TextInputType.text,
         ));
       }

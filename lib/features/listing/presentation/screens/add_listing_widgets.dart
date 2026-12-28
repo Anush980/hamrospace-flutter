@@ -292,6 +292,8 @@ class _StepperRow extends StatelessWidget {
     required this.min,
     required this.max,
     required this.onChanged,
+    this.required = false,
+    this.errorText,
   });
 
   final String label;
@@ -299,6 +301,8 @@ class _StepperRow extends StatelessWidget {
   final int min;
   final int max;
   final ValueChanged<int> onChanged;
+  final bool required;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -308,8 +312,10 @@ class _StepperRow extends StatelessWidget {
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.line))),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(children: [
-          Expanded(child: Text(label, style: t.titleSmall?.copyWith(color: p.ink))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+          Expanded(child: Text(required ? '$label *' : label,
+              style: t.titleSmall?.copyWith(color: p.ink))),
           Semantics(
             button: true,
             label: 'Decrease $label',
@@ -333,6 +339,13 @@ class _StepperRow extends StatelessWidget {
               icon: const Icon(Icons.add_rounded),
             ),
           ),
+        ]),
+          if (errorText != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(errorText!,
+                  style: t.bodySmall?.copyWith(color: p.error)),
+            ),
         ]),
       ),
     );
@@ -401,18 +414,22 @@ class _SpecChoiceRow extends StatelessWidget {
     required this.options,
     required this.value,
     required this.onChanged,
+    this.required = false,
+    this.errorText,
   });
 
   final String label;
   final List<String> options;
   final String? value;
   final ValueChanged<String> onChanged;
+  final bool required;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: t.labelMedium),
+      Text(required ? '$label *' : label, style: t.labelMedium),
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final option in options)
@@ -422,6 +439,11 @@ class _SpecChoiceRow extends StatelessWidget {
             onTap: () => onChanged(option),
           ),
       ]),
+      if (errorText != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(errorText!, style: t.bodySmall?.copyWith(color: t.bodySmall?.color)),
+        ),
     ]);
   }
 }
@@ -433,22 +455,30 @@ class _SpecTextField extends StatelessWidget {
     required this.controller,
     this.unit,
     this.keyboardType,
+    this.required = false,
+    this.errorText,
+    this.onChanged,
   });
 
   final String label;
   final TextEditingController controller;
   final String? unit;
   final TextInputType? keyboardType;
+  final bool required;
+  final String? errorText;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
+      onChanged: onChanged,
       decoration: InputDecoration(
-        labelText: label,
+        labelText: required ? '$label *' : label,
         hintText: unit == null ? null : 'in $unit',
         suffixText: unit,
+        errorText: errorText,
       ),
     );
   }

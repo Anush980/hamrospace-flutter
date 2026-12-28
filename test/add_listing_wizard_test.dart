@@ -405,4 +405,42 @@ void main() {
     expect(find.text('No listing types yet'), findsOneWidget);
     expect(find.byKey(const Key('wizard-types-retry')), findsOneWidget);
   });
+
+  testWidgets('Long choice lists use dropdowns, short lists use chips, and required fields show errors', (tester) async {
+    final type = _type('house-id', 'HOUSE', 'House');
+    final config = ListingFormConfig(
+      listingType: type,
+      specifications: const [
+        FormSpecification(
+          id: 's-facing', code: 'facing', name: 'Facing', inputType: SpecInputType.select,
+          options: ['EAST', 'WEST', 'NORTH', 'SOUTH'], required: true, displayOrder: 1,
+        ),
+        FormSpecification(
+          id: 's-cond', code: 'condition', name: 'Condition', inputType: SpecInputType.select,
+          options: ['NEW', 'OLD'], required: true, displayOrder: 2,
+        ),
+        FormSpecification(
+          id: 's-floors', code: 'floors', name: 'Floors', inputType: SpecInputType.number,
+          required: true, displayOrder: 3,
+        ),
+      ],
+      amenities: const [],
+    );
+    await _pump(
+      tester,
+      initial: _listing(typeId: type.id),
+      types: [type],
+      formConfig: config,
+    );
+    await tester.tap(find.byKey(const Key('wizard-edit-details')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byKey(const Key('wizard-spec-facing')), findsOneWidget);
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    expect(find.byKey(const Key('wizard-spec-condition')), findsOneWidget);
+    expect(find.text('Condition *'), findsOneWidget);
+    expect(find.text('Floors *'), findsOneWidget);
+    expect(find.text('Floors is required.'), findsOneWidget);
+  });
 }
