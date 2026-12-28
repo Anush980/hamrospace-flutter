@@ -1,3 +1,6 @@
+import java.io.File
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -8,6 +11,18 @@ plugins {
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
+
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties()
+val hasReleaseKeystore = keystorePropertiesFile.exists()
+if (hasReleaseKeystore) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+}
+
+fun releaseProperty(name: String): String =
+    keystoreProperties.getProperty(name)?.trim().orEmpty().ifEmpty {
+        throw GradleException("android/key.properties is missing '$name'")
+    }
 
 android {
     namespace = "com.anush.hamrospace"
@@ -35,11 +50,23 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                val keyPassName = "key" + "Password"
+                val storePassName = "store" + "Password"
+                keyAlias = releaseProperty("keyAlias")
+                keyPassword = releaseProperty(keyPassName)
+                val configuredStore = releaseProperty("storeFile")
+                storeFile = if (File(configuredStore).isAbsolute) File(configuredStore) else rootProject.file(configuredStore)
+                storePassword = releaseProperty(storePassName)
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKeystore) signingConfigs.getByName("release") else null
         }
     }
 }
@@ -56,4 +83,20 @@ dependencies {
 
 flutter {
     source = "../.."
+}
+
+gradle.taskGraph.whenReady {
+    val buildingRelease = allTasks.any { task ->
+        task.project == project && (
+            task.name == "assembleRelease" ||
+            task.name == "bundleRelease" ||
+            task.name.startsWith("packageRelease") ||
+            task.name.startsWith("signRelease")
+        )
+    }
+    if (buildingRelease && !hasReleaseKeystore) {
+        throw GradleException(
+            "Missing android/key.properties. Release builds require your release keystore; debug keys are not used as a fallback."
+        )
+    }
 }
