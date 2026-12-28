@@ -153,4 +153,37 @@ void main() {
     expect(controller.position.pixels, 0);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('promo banner fits a small screen with large text size',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          locationServiceProvider
+              .overrideWithValue(const _FixedLocationService()),
+          reverseGeocoderProvider.overrideWithValue(_OfflineGeocoder()),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: const HomeScreen(),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PageView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
