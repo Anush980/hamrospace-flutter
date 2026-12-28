@@ -139,6 +139,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
   String? _lastSavedDraft;
 
   ListingFormConfig? _formConfig;
+  bool _removedTypeNotice = false;
 
   // ------------------------------------------------------------------ getters
 
@@ -206,6 +207,22 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
       return cfg.listingType.allowedBookingModes;
     }
     return _typeById(_listingTypeId)?.allowedBookingModes ?? const [];
+  }
+
+  void _reconcileRemovedType(AsyncValue<List<ListingTypeInfo>> typesAsync) {
+    if (_editing || _listingTypeId == null) return;
+    final types = typesAsync.valueOrNull;
+    if (types == null || types.isEmpty) return;
+    if (types.any((t) => t.id == _listingTypeId)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _listingTypeId = null;
+        _removedTypeNotice = true;
+        _step = 0;
+      });
+      _scheduleSave();
+    });
   }
 
   /// One tile per backend listing type, using the backend's own code/name/icon.
@@ -294,6 +311,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
     void commit() {
       setState(() {
         _listingTypeId = info.id;
+        _removedTypeNotice = false;
         _type = choice.legacy;
         _purpose = nextPurpose;
         // A room can never be an entire place.
@@ -367,11 +385,10 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
       putNum('max_guests', _guests);
     }
     if (_showGuestAccess && allowed('room_type')) {
-      specs['room_type'] = switch (_space) {
-        RoomType.entirePlace => 'ENTIRE_PLACE',
-        RoomType.privateRoom => 'PRIVATE_ROOM',
-        RoomType.sharedRoom => 'SHARED_ROOM',
-      };
+      final chosen = _specValues['room_type']?.toString();
+      specs['room_type'] = (chosen != null && chosen.trim().isNotEmpty)
+          ? chosen
+          : _roomValueForSpace(_space);
     }
 
     // Config-backed fields (land area, road width, facing, floor, ...).
@@ -673,8 +690,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
       case _WizardStep.amenities:
         return true;
       case _WizardStep.basics:
-        if (_isLandLike) return _specText('land_area').isNotEmpty;
-        return _guests >= 1;
+        return _missingRequiredBasics().isEmpty;
       case _WizardStep.photos:
         return _photos.isNotEmpty;
       case _WizardStep.title:
@@ -691,10 +707,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
         _WizardStep.type => _listingTypeId == null ? 'Choose a type to continue.' : null,
         _WizardStep.guestAccess =>
           _guestAccessChosen ? null : 'Choose what guests will have.',
-        _WizardStep.basics =>
-          _isLandLike && _specText('land_area').isEmpty
-              ? 'Add the land area to continue.'
-              : null,
+        _WizardStep.basics => _basicsBlockingHint(),
         _WizardStep.photos => _photoBlockingHint,
         _WizardStep.title => _titleBlockingHint,
         _WizardStep.price => _rentValue <= 0
@@ -702,6 +715,46 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
             : (_pricing == null ? 'Select a price unit to continue.' : null),
         _ => null,
       };
+
+  List<String> _missingRequiredBasics() {
+    final specs = _formConfig?.specifications ?? const <FormSpecification>[];
+    final missing = <String>[];
+    for (final spec in specs) {
+      if (!spec.required) continue;
+      if (spec.code == 'room_type' || spec.code == 'negotiable') continue;
+      if (spec.code == 'land_unit') continue;
+      if (const {'bedrooms', 'beds', 'bathrooms', 'max_guests'}.contains(spec.code)) {
+        final value = switch (spec.code) {
+          'bedrooms' => _bedrooms,
+          'beds' => _beds,
+          'bathrooms' => _bathrooms,
+          'max_guests' => _guests,
+          _ => 0,
+        };
+        if (value <= 0) missing.add(spec.name);
+        continue;
+      }
+      if (spec.code == 'floor') {
+        if (_specText('floor').isEmpty) missing.add(spec.name);
+        continue;
+      }
+      if (spec.code == 'furnished') {
+        if (_furnished.trim().isEmpty) missing.add(spec.name);
+        continue;
+      }
+      final value = _specValues[spec.code]?.toString().trim() ??
+          _specControllers[spec.code]?.text.trim() ??
+          '';
+      if (value.isEmpty) missing.add(spec.name);
+    }
+    return missing;
+  }
+
+  String? _basicsBlockingHint() {
+    final missing = _missingRequiredBasics();
+    if (missing.isEmpty) return null;
+    return 'Complete required fields: ${missing.join(', ')}.';
+  }
 
   String? get _photoBlockingHint =>
       _photos.isEmpty ? 'Add at least one photo to continue.' : null;
@@ -1391,6 +1444,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
     final listingTypesAsync = ref.watch(listingTypesProvider);
     final listingTypes = listingTypesAsync.valueOrNull ?? const <ListingTypeInfo>[];
     if (listingTypes.isNotEmpty) _syncListingTypeId(listingTypes);
+    _reconcileRemovedType(listingTypesAsync);
     final AsyncValue<ListingFormConfig?> configAsync = _listingTypeId == null
         ? const AsyncData<ListingFormConfig?>(null)
         : ref.watch(listingFormConfigProvider(_listingTypeId!));
@@ -1767,6 +1821,12 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
     final purposes = _allowedPurposes;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (_removedTypeNotice) ...[
+        const ErrorBanner(
+          'Your saved listing type was removed by the admin. Choose a type again.',
+        ),
+        const SizedBox(height: 12),
+      ],
       typesAsync.when(
         loading: () => GridView.count(
           crossAxisCount: 2,
@@ -1792,11 +1852,19 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
         data: (_) {
           final choices = _typeChoices(listingTypes);
           if (choices.isEmpty) {
-            return EmptyView(
-              icon: Icons.category_outlined,
-              title: 'No listing types yet',
-              message: 'Pull to refresh when your admin has added them.',
-            );
+            return Column(children: [
+              const EmptyView(
+                icon: Icons.category_outlined,
+                title: 'No listing types yet',
+                message: 'Pull to refresh when your admin has added them.',
+              ),
+              TextButton.icon(
+                key: const Key('wizard-types-retry'),
+                onPressed: () => ref.invalidate(listingTypesProvider),
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Retry'),
+              ),
+            ]);
           }
           return GridView.count(
             crossAxisCount: 2,
@@ -1839,41 +1907,73 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
   // ------------------------------------------------------ step: guest access
 
   /// Guest-access options come from the backend `room_type` spec options.
-  List<(RoomType, String, String, IconData)> _roomOptions() {
-    const known = {
-      'ENTIRE_PLACE': (RoomType.entirePlace, 'Entire place', 'The whole place to yourself', Icons.home_outlined),
-      'PRIVATE_ROOM': (RoomType.privateRoom, 'Private room', 'Your own room, shared spaces', Icons.bed_outlined),
-      'SHARED_ROOM': (RoomType.sharedRoom, 'A shared room', 'Share the room with others', Icons.groups_outlined),
-    };
+  List<(String, String, String, String, IconData)> _roomOptions() {
     final options = _formConfig?.specifications
             .where((s) => s.code == 'room_type')
             .firstOrNull
             ?.options ??
         const <String>[];
-    return [
-      for (final o in options)
-        if (known.containsKey(o.toUpperCase())) known[o.toUpperCase()]!,
-    ];
+    return [for (final o in options) _roomOption(o)];
   }
+
+  /// Humanize and describe any backend-provided room option without keying off
+  /// a hardcoded option list. Known enum codes keep their stable test keys.
+  (String, String, String, String, IconData) _roomOption(String raw) {
+    final upper = raw.trim().toUpperCase();
+    final (key, label, subtitle, icon) = switch (upper) {
+      'ENTIRE_PLACE' => ('entirePlace', 'Entire place', 'The whole place to yourself', Icons.home_outlined),
+      'PRIVATE_ROOM' => ('privateRoom', 'Private room', 'Your own room, shared spaces', Icons.bed_outlined),
+      'SHARED_ROOM' => ('sharedRoom', 'A shared room', 'Share the room with others', Icons.groups_outlined),
+      _ => (
+          raw.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ''),
+          _humanizeCode(raw),
+          'Option provided by the listing type configuration',
+          Icons.meeting_room_outlined,
+        ),
+    };
+    return (key, raw, label, subtitle, icon);
+  }
+
+  static String _humanizeCode(String raw) {
+    final text = raw.trim().replaceAll('_', ' ').toLowerCase();
+    return text.isEmpty ? raw : '${text[0].toUpperCase()}${text.substring(1)}';
+  }
+
+  String _roomValueForSpace(RoomType space) => switch (space) {
+        RoomType.entirePlace => 'ENTIRE_PLACE',
+        RoomType.privateRoom => 'PRIVATE_ROOM',
+        RoomType.sharedRoom => 'SHARED_ROOM',
+      };
+  RoomType? _spaceForRoomValue(String value) => switch (value.toUpperCase()) {
+        'ENTIRE_PLACE' => RoomType.entirePlace,
+        'PRIVATE_ROOM' => RoomType.privateRoom,
+        'SHARED_ROOM' => RoomType.sharedRoom,
+        _ => null,
+      };
 
   Widget _guestAccessStep(AppPalette p, TextTheme t, Duration anim) {
     final options = _roomOptions()
         .where((option) => !(_type == PropertyType.room &&
-            option.$1 == RoomType.entirePlace))
+            option.$1 == 'entirePlace'))
         .toList();
+    final selectedValue = _specValues['room_type']?.toString();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (final option in options) ...[
         _OptionCard(
-          key: Key('wizard-room-option-${option.$1.name}'),
-          icon: option.$4,
-          title: option.$2,
-          subtitle: option.$3,
-          selected: _space == option.$1,
+          key: Key('wizard-room-option-${option.$1}'),
+          icon: option.$5,
+          title: option.$3,
+          subtitle: option.$4,
+          selected: (selectedValue != null && selectedValue == option.$2) ||
+              (selectedValue == null && _guestAccessChosen && _space == _spaceForRoomValue(option.$2)),
           duration: anim,
           onTap: () => setState(() {
-            _space = option.$1;
+            final parsed = _spaceForRoomValue(option.$2);
+            if (parsed != null) _space = parsed;
+            _specValues['room_type'] = option.$2;
             _guestAccessChosen = true;
             if (!_editing) _applyDefaults();
+            _scheduleSave();
           }),
         ),
         const SizedBox(height: 12),
@@ -1937,11 +2037,20 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
             data: (cfg) {
               final widgets = _dynamicSpecFields(p, t, cfg);
               if (widgets.isEmpty) {
-                return const EmptyView(
-                  icon: Icons.tune_rounded,
-                  title: 'No fields configured',
-                  message: 'Your admin has not added questions for this type yet.',
-                );
+                return Column(children: [
+                  const EmptyView(
+                    icon: Icons.tune_rounded,
+                    title: 'No fields configured',
+                    message: 'Your admin has not added questions for this type yet.',
+                  ),
+                  TextButton.icon(
+                    key: const Key('wizard-config-retry'),
+                    onPressed: () =>
+                        ref.invalidate(listingFormConfigProvider(_listingTypeId!)),
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Retry'),
+                  ),
+                ]);
               }
               return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2143,11 +2252,19 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
               ? all
               : all.where((a) => allowedIds.contains(a.id)).toList();
           if (list.isEmpty) {
-            return EmptyView(
-              icon: Icons.sensors_outlined,
-              title: 'No amenities available',
-              message: 'Skip this step and add them after publishing.',
-            );
+            return Column(children: [
+              const EmptyView(
+                icon: Icons.sensors_outlined,
+                title: 'No amenities available',
+                message: 'Skip this step and add them after publishing.',
+              ),
+              TextButton.icon(
+                key: const Key('wizard-amenities-retry'),
+                onPressed: () => ref.invalidate(amenitiesProvider),
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Retry'),
+              ),
+            ]);
           }
           return GridView.count(
             crossAxisCount: 3,

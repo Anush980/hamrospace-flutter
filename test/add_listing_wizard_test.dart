@@ -399,4 +399,10 @@ void main() {
     expect(find.byKey(const Key('wizard-bedrooms-stepper')), findsNothing);
     expect(find.byKey(const Key('wizard-beds-stepper')), findsNothing);
   });
+
+  testWidgets('Empty listing types shows an empty state with retry', (tester) async {
+    await _pump(tester, types: const [], formConfig: null);
+    expect(find.text('No listing types yet'), findsOneWidget);
+    expect(find.byKey(const Key('wizard-types-retry')), findsOneWidget);
+  });
 }
