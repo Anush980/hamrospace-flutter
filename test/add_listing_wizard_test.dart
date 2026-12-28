@@ -445,4 +445,23 @@ void main() {
     expect(find.text('Floors *'), findsOneWidget);
     expect(find.text('Floors is required.'), findsOneWidget);
   });
+
+  testWidgets('Wizard renders on a small screen with large text', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+    });
+    final type = _type('house-id', 'HOUSE', 'House');
+    await _pump(
+      tester,
+      types: [type],
+      formConfig: ListingFormConfig(listingType: type, specifications: const [], amenities: const []),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('wizard-type-HOUSE')), findsOneWidget);
+  });
 }

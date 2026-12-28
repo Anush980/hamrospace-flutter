@@ -74,11 +74,13 @@ class _TypeTile extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Icon(icon, size: 28, color: selected ? p.ink : p.muted),
-                  Text(
-                    label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.titleSmall?.copyWith(color: p.ink),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.titleSmall?.copyWith(color: p.ink),
+                    ),
                   ),
                 ],
               ),

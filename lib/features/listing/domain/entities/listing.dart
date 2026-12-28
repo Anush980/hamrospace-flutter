@@ -30,6 +30,7 @@ class ListingSummary {
     this.listingType,
     this.purpose = ListingPurpose.forRent,
     this.specifications = const [],
+    this.idempotencyKey,
   });
 
   final String id;
@@ -56,6 +57,7 @@ class ListingSummary {
   final ListingTypeInfo? listingType;
   final ListingPurpose purpose;
   final List<ResolvedSpecification> specifications;
+  final String? idempotencyKey;
 
   /// Legacy display fallbacks derived from [listingType] / [specifications]
   /// when the backend does not send them.
@@ -175,6 +177,7 @@ class ListingDetail {
     this.listingType,
     this.purpose = ListingPurpose.forRent,
     this.specifications = const [],
+    this.idempotencyKey,
   });
 
   final String id;
@@ -223,6 +226,7 @@ class ListingDetail {
   final ListingTypeInfo? listingType;
   final ListingPurpose purpose;
   final List<ResolvedSpecification> specifications;
+  final String? idempotencyKey;
 
   String get typeLabel => listingType?.name ?? propertyType.label;
   bool get isForSale => purpose == ListingPurpose.forSale;
@@ -347,6 +351,7 @@ class ListingCreateParams {
     this.negotiable,
     this.isThirdPartyListing,
     this.contactInfo,
+    this.idempotencyKey,
   });
 
   final String title;
@@ -379,6 +384,7 @@ class ListingCreateParams {
   final bool? negotiable;
   final bool? isThirdPartyListing;
   final ListingContactInfo? contactInfo;
+  final String? idempotencyKey;
 }
 
 /// PATCH /listings/{id}: only non-null fields are sent.

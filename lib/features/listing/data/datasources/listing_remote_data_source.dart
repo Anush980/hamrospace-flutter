@@ -40,6 +40,9 @@ class ListingRemoteDataSource {
   Future<ListingDetail> create(ListingCreateParams p) => _api.post(
         ApiEndpoints.listingCreate,
         body: ListingModel.createToJson(p),
+        headers: p.idempotencyKey == null
+            ? null
+            : {'Idempotency-Key': p.idempotencyKey!},
         parse: ListingModel.detailFromJson,
       );
 

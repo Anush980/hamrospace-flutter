@@ -41,6 +41,7 @@ class ListingModel {
       purpose: enumFromApi(ListingPurpose.values, j['purpose'],
           fallback: ListingPurpose.forRent),
       specifications: specs,
+      idempotencyKey: j['idempotencyKey'] as String?,
     );
   }
 
@@ -157,6 +158,7 @@ class ListingModel {
       purpose: enumFromApi(ListingPurpose.values, j['purpose'],
           fallback: ListingPurpose.forRent),
       specifications: specs,
+      idempotencyKey: j['idempotencyKey'] as String?,
     );
   }
 

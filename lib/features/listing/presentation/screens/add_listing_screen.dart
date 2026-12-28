@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hamrospace/core/error/failure.dart';
+import 'package:hamrospace/core/pagination/page_result.dart';
 import 'package:hamrospace/core/result/result.dart';
 import 'package:hamrospace/core/router/app_router.dart';
 import 'package:hamrospace/core/theme/app_palette.dart';
@@ -131,6 +132,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
   String _busyLabel = '';
   Failure? _failure;
   String? _createdId;
+  String? _publishIdempotencyKey;
   bool _photosFailed = false;
   bool _allowPop = false;
 
@@ -1116,6 +1118,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
   }
 
   Future<void> _publish() async {
+    if (_busy) return;
     if (_photos.isEmpty) {
       setState(() {
         _failure = const Failure(
@@ -1190,6 +1193,8 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
     }
 
     if (_createdId == null) {
+      _publishIdempotencyKey ??= _newIdempotencyKey();
+      final key = _publishIdempotencyKey!;
       final result = await ref.read(createListingProvider)(ListingCreateParams(
         title: _title.text.trim(),
         description: _description.text.trim(),
@@ -1217,17 +1222,16 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
         negotiable: _negotiable,
         isThirdPartyListing: _isThirdParty,
         contactInfo: contactInfo,
+        idempotencyKey: key,
       ));
       if (!mounted) return;
       switch (result) {
         case Success(:final data):
           _createdId = data.id;
         case Err(:final failure):
-          setState(() {
-            _busy = false;
-            _failure = failure;
-          });
-          return;
+          final recoveredId = await _recoverExistingByIdempotencyKey(key, failure);
+          if (recoveredId == null) return;
+          _createdId = recoveredId;
       }
     }
 
@@ -1250,6 +1254,86 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
     _finish(newPaths.isEmpty
         ? 'Listing submitted for review.'
         : 'Listing and photos submitted for review.');
+  }
+
+  String _newIdempotencyKey() =>
+      'draft-${DateTime.now().microsecondsSinceEpoch}-${math.Random().nextInt(1 << 32)}';
+
+  Future<String?> _recoverExistingByIdempotencyKey(
+      String key, Failure failure) async {
+    final isConflict = failure.type == FailureType.conflict || failure.statusCode == 409;
+    if (isConflict) {
+      final existing = await _findListingByIdempotencyKey(key);
+      if (existing != null) {
+        final update = await ref.read(updateListingProvider)(
+          existing.id,
+          _updateParamsForRecoveredListing(),
+        );
+        if (!mounted) return null;
+        if (update is Err<ListingDetail>) {
+          setState(() {
+            _busy = false;
+            _failure = update.failure;
+          });
+          return null;
+        }
+        return existing.id;
+      }
+    }
+    setState(() {
+      _busy = false;
+      _failure = failure;
+    });
+    return null;
+  }
+
+  Future<ListingSummary?> _findListingByIdempotencyKey(String key) async {
+    final repo = ref.read(listingRepositoryProvider);
+    for (var page = 0; page < 5; page++) {
+      final result = await repo.myListings(
+        ListingFilter.empty,
+        PageRequest(page: page, size: 50),
+      );
+      final items = result.fold((_) => const <ListingSummary>[], (p) => p.items);
+      for (final item in items) {
+        if (item.idempotencyKey == key) return item;
+      }
+      if (items.length < 50) break;
+    }
+    return null;
+  }
+
+  ListingUpdateParams _updateParamsForRecoveredListing() {
+    final rules = [..._rules, ..._customRules];
+    return ListingUpdateParams(
+      title: _title.text.trim(),
+      description: _description.text.trim(),
+      tagline: _tagline.text.trim(),
+      rent: _rentValue,
+      deposit: _depositMonths == 0 ? 0 : _rentValue * _depositMonths,
+      address: _address.text.trim(),
+      latitude: _lat,
+      longitude: _lng,
+      pricingType: _pricing ?? PricingType.perMonth,
+      available: true,
+      maxGuests: _guests > 0 ? _guests : null,
+      bedrooms: _bedrooms,
+      beds: _beds,
+      bathrooms: _bathrooms.toDouble(),
+      propertyType: _type,
+      roomType: _space,
+      listingTypeId: _listingTypeId,
+      purpose: _purpose,
+      specifications: _specificationsPayload(),
+      minStayMonths: _minStay,
+      houseRules: rules,
+      amenityIds: _amenities.toList(),
+      area: _area.text.trim(),
+      bookingMode: _bookingMode,
+      negotiable: _negotiable,
+      isThirdPartyListing: _isThirdParty,
+      contactInfo: _contactInfoForSubmit(),
+    );
   }
 
   Future<void> _syncEditedPhotos() async {
@@ -1389,6 +1473,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
             if (p.localPath != null) p.localPath!,
         ],
         'step': _safeStep,
+        'idempotencyKey': _publishIdempotencyKey,
       };
 
   Future<void> _saveDraft() async {
@@ -1538,6 +1623,8 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
       _amenities.clear();
       _rules.clear();
       _customRuleList.clear();
+      _publishIdempotencyKey = null;
+      _createdId = null;
       _step = 0;
       _failure = null;
     });
@@ -1618,6 +1705,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
         ..clear()
         ..addAll((m['photos'] as List? ?? const [])
             .map((e) => _PhotoDraft.local('$e')));
+      _publishIdempotencyKey = m['idempotencyKey'] as String?;
       _step = (m['step'] as num?)?.toInt() ?? 0;
       _step = _safeStep;
     });
@@ -1715,6 +1803,8 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
         reduceMotion ? Duration.zero : const Duration(milliseconds: 120);
     final stepDuration =
         reduceMotion ? Duration.zero : const Duration(milliseconds: 180);
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final appBarHeight = 68.0 + (textScale > 1 ? (textScale - 1) * 56 : 0);
 
     // Neutralize the crimson "selected" accent on chips. The primary action
     // button keeps p.primary, so crimson remains the call to action only.
@@ -1781,8 +1871,10 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
         child: Scaffold(
           backgroundColor: p.canvas,
           appBar: PreferredSize(
-            preferredSize: const Size.fromHeight(68),
-            child: SafeArea(
+            preferredSize: Size.fromHeight(appBarHeight),
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.4,
+              child: SafeArea(
               bottom: false,
               child: Container(
                 color: p.canvas,
@@ -1827,6 +1919,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
                 ),
               ]),
             ),
+          ),
           ),
         ),
           body: Column(children: [
@@ -2089,7 +2182,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
           crossAxisCount: 2,
           mainAxisSpacing: 12,
           crossAxisSpacing: 12,
-          childAspectRatio: 2.0,
+          childAspectRatio: 0.85,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           children: [for (var i = 0; i < 6; i++) const _SkeletonTile()],
@@ -2127,7 +2220,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
             crossAxisCount: 2,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 2.0,
+            childAspectRatio: 0.85,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             children: [

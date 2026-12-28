@@ -195,4 +195,6 @@ void main() {
     expect(tester.widget<EditableText>(titleFinder).controller.text, isNot('My own title'));
     expect(find.byKey(const Key('wizard-regenerate-text')), findsNothing);
   });
+
+
 }
