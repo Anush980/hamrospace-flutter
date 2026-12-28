@@ -88,10 +88,10 @@ class ListingTemplates {
       case PropertyType.flat:
         return ListingTemplate(
           title: title,
-          tagline: 'Bright, spacious flat in a quiet area',
-          description: 'A spacious flat available for rent in $nearby. '
-              'Well ventilated with good natural light, and easy access to shops, schools and transport.\n\n'
-              'Ideal for a small family or working professionals. Visits can be arranged on request.',
+          tagline: 'Bright, practical and easy to settle into',
+          description: 'A bright flat available for rent in $nearby, with easy access to transport, shops and daily essentials.\n\n'
+              'A practical home for a small family or working professionals. '
+              'Contact me to arrange a visit.',
           bedrooms: 2,
           beds: 2,
           bathrooms: 1,
@@ -102,44 +102,106 @@ class ListingTemplates {
       case PropertyType.apartment:
         return ListingTemplate(
           title: title,
-          tagline: 'Modern apartment, peaceful neighbourhood',
-          description: 'A modern apartment available for rent in $nearby. '
-              'Bright rooms, good ventilation and a peaceful neighbourhood, close to everyday needs.\n\n'
-              'Perfect for families and professionals. Contact me to book a visit.',
+          tagline: 'Comfortable living in a convenient location',
+          description: 'A comfortable apartment available for rent in $nearby. '
+              'Conveniently located near transport, shops and daily essentials.\n\n'
+              'Ideal for a family or working professionals looking for a well-connected home. '
+              'Contact me to arrange a visit.',
           bedrooms: 2,
           beds: 2,
-          bathrooms: 2,
+          bathrooms: 1,
           guests: 4,
           minStayMonths: 6,
-          rentSuggestions: const [20000, 30000, 40000, 50000],
+          rentSuggestions: const [20000, 25000, 30000, 40000],
         );
       case PropertyType.house:
         return ListingTemplate(
           title: title,
-          tagline: 'Comfortable family house with space to relax',
-          description: 'A comfortable house available for rent in $nearby. '
-              'Plenty of space for a family, with easy access to schools, markets and transport.\n\n'
-              'Please get in touch to arrange a visit and discuss the details.',
+          tagline: 'Space, privacy and a good neighbourhood',
+          description: 'A spacious house available for rent in $nearby. '
+              'Located in a convenient neighbourhood close to transport, schools and daily essentials.\n\n'
+              'Suitable for a family looking for space and privacy. '
+              'Contact me to arrange a visit.',
           bedrooms: 3,
           beds: 3,
           bathrooms: 2,
           guests: 6,
-          minStayMonths: 12,
-          rentSuggestions: const [30000, 45000, 60000, 80000],
+          minStayMonths: 6,
+          rentSuggestions: const [30000, 40000, 50000, 70000],
         );
-      case PropertyType.shutter:
+      case PropertyType.hostel:
         return ListingTemplate(
           title: title,
-          tagline: 'Good footfall, ready to start your business',
-          description: 'A shop shutter available for rent in $nearby, in a busy spot with good foot traffic. '
-              'Suitable for retail, an office or storage.\n\n'
-              'Contact me to see the space and discuss the terms.',
+          tagline: 'Affordable stay with essentials covered',
+          description: 'A hostel space available in $nearby. Convenient for students and working professionals.\n\nContact me for details and a visit.',
+          bedrooms: 1,
+          beds: 1,
+          bathrooms: 1,
+          guests: 1,
+          minStayMonths: 1,
+          rentSuggestions: const [5000, 7000, 9000, 12000],
+        );
+      case PropertyType.land:
+        return ListingTemplate(
+          title: title,
+          tagline: 'Land in a promising location',
+          description: 'Land available in $nearby. Contact me for details, road access, and a site visit.',
           bedrooms: 0,
           beds: 0,
           bathrooms: 0,
           guests: 0,
-          minStayMonths: 12,
-          rentSuggestions: const [15000, 25000, 35000, 50000],
+          minStayMonths: 0,
+          rentSuggestions: const [1000000, 2500000, 5000000, 10000000],
+        );
+      case PropertyType.shutter:
+        return ListingTemplate(
+          title: title,
+          tagline: 'Visible, accessible and ready for business',
+          description: 'A shop shutter available for rent in $nearby, in a visible and easy-to-reach location.\n\n'
+              'Suitable for retail, office or a small service business. '
+              'Contact me to arrange a visit.',
+          bedrooms: 0,
+          beds: 0,
+          bathrooms: 0,
+          guests: 0,
+          minStayMonths: 6,
+          rentSuggestions: const [10000, 15000, 20000, 30000],
+        );
+      case PropertyType.warehouse:
+        return ListingTemplate(
+          title: title,
+          tagline: 'Practical storage with easy access',
+          description: 'A warehouse/storage space available in $nearby. Suitable for storage or small operations.\n\nContact me for details and a visit.',
+          bedrooms: 0,
+          beds: 0,
+          bathrooms: 0,
+          guests: 0,
+          minStayMonths: 6,
+          rentSuggestions: const [20000, 35000, 50000, 80000],
+        );
+      case PropertyType.building:
+        return ListingTemplate(
+          title: title,
+          tagline: 'Full building for business or living',
+          description: 'A building available in $nearby. Contact me for floor details, access, and a visit.',
+          bedrooms: 0,
+          beds: 0,
+          bathrooms: 0,
+          guests: 0,
+          minStayMonths: 6,
+          rentSuggestions: const [50000, 100000, 200000, 300000],
+        );
+      case PropertyType.other:
+        return ListingTemplate(
+          title: title,
+          tagline: 'Space that fits your needs',
+          description: 'A property available in $nearby. Contact me for details and a visit.',
+          bedrooms: 0,
+          beds: 0,
+          bathrooms: 0,
+          guests: 0,
+          minStayMonths: 1,
+          rentSuggestions: const [10000, 20000, 30000, 50000],
         );
     }
   }

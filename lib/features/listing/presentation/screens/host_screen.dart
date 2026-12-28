@@ -72,8 +72,8 @@ class _HostScreenState extends ConsumerState<HostScreen> {
             return l.title.toLowerCase().contains(q) ||
                 l.address.toLowerCase().contains(q) ||
                 (l.area ?? '').toLowerCase().contains(q) ||
-                l.propertyType.label.toLowerCase().contains(q) ||
-                l.roomType.label.toLowerCase().contains(q);
+                l.typeLabel.toLowerCase().contains(q) ||
+                (l.listingType?.code.toLowerCase().contains(q) ?? false);
           }).toList();
     final count = filtered.length;
 
@@ -397,7 +397,7 @@ class _HostCardState extends ConsumerState<_HostCard> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 6),
-                      Text('${listing.propertyType.label} · ${listing.roomType.label}',
+                      Text('${listing.typeLabel} · ${listing.isForSale ? 'For sale' : 'For rent'}',
                           style: t.bodySmall?.copyWith(color: p.muted),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis),

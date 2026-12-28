@@ -25,7 +25,6 @@ class HomeServiceRepository {
     double? latitude,
     double? longitude,
     double? radiusKm,
-    String? sort,
     PageRequest page = const PageRequest(),
   }) =>
       guard(() => _remote.getHomeServices(
@@ -35,7 +34,6 @@ class HomeServiceRepository {
             latitude: latitude,
             longitude: longitude,
             radiusKm: radiusKm,
-            sort: sort,
             page: page,
           ));
 
@@ -103,4 +101,9 @@ class HomeServiceRepository {
   Future<Result<PageResult<HomeServiceProvider>>> getMyHomeServices(
           {PageRequest page = const PageRequest()}) =>
       guard(() => _remote.getMyHomeServices(page: page));
+
+  Future<Result<HomeServiceProvider>> uploadImage(String id, String filePath) =>
+      guard(() => _remote.uploadImage(id, filePath));
+  Future<Result<HomeServiceProvider>> removeImage(String id) =>
+      guard(() => _remote.removeImage(id));
 }

@@ -1,4 +1,5 @@
 import 'package:hamrospace/core/utils/enum_codec.dart';
+import 'package:hamrospace/core/utils/json_helpers.dart';
 import 'package:hamrospace/features/listing/domain/entities/listing_enums.dart';
 
 class AdminUser {
@@ -91,6 +92,7 @@ class AdminReview {
     required this.comment,
     required this.hidden,
     this.reviewerName,
+    this.imageUrls = const [],
   });
   final String id;
   final String listingId;
@@ -98,6 +100,7 @@ class AdminReview {
   final String comment;
   final bool hidden;
   final String? reviewerName;
+  final List<String> imageUrls;
 
   factory AdminReview.fromJson(Map<String, dynamic> j) => AdminReview(
         id: j['id'].toString(),
@@ -106,6 +109,7 @@ class AdminReview {
         comment: j['comment'] as String? ?? '',
         hidden: j['hidden'] as bool? ?? false,
         reviewerName: (j['reviewerName'] ?? j['reviewer']?['fullName']) as String?,
+        imageUrls: asStringList(j['imageUrls']),
       );
 }
 

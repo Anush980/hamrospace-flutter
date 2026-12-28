@@ -1,14 +1,20 @@
 import 'package:hamrospace/core/utils/enum_codec.dart';
 import 'package:hamrospace/core/utils/json_helpers.dart';
 import 'package:hamrospace/features/amenity/data/models/amenity_model.dart';
+import 'package:hamrospace/features/listing/data/models/listing_metadata_model.dart';
 import 'package:hamrospace/features/listing/domain/entities/listing.dart';
 import 'package:hamrospace/features/listing/domain/entities/listing_enums.dart';
+import 'package:hamrospace/features/listing/domain/entities/listing_metadata.dart';
 
 class ListingModel {
   const ListingModel._();
 
   static ListingSummary summaryFromJson(Object? raw) {
     final j = asJson(raw);
+    final specs = ListingMetadataModel.resolvedSpecifications(j['specifications']);
+    final type = j['listingType'] != null
+        ? ListingMetadataModel.typeInfo(j['listingType'])
+        : null;
     return ListingSummary(
       id: '${j['id']}',
       title: '${j['title'] ?? ''}',
@@ -18,10 +24,8 @@ class ListingModel {
       pricingType: enumFromApi(PricingType.values, j['pricingType'],
           fallback: PricingType.perMonth),
       address: '${j['address'] ?? ''}',
-      propertyType: enumFromApi(PropertyType.values, j['propertyType'],
-          fallback: PropertyType.room),
-      roomType: enumFromApi(RoomType.values, j['roomType'],
-          fallback: RoomType.entirePlace),
+      propertyType: _propertyType(j, type),
+      roomType: _roomType(j, specs),
       verified: j['verified'] == true,
       available: j['available'] != false,
       active: j['active'] != false,
@@ -30,20 +34,42 @@ class ListingModel {
       coverImageUrl: j['coverImageUrl'] as String?,
       rejectionReason: j['rejectionReason'] as String?,
       area: j['area'] as String?,
-      latitude: asDouble(j['latitude']),
-      longitude: asDouble(j['longitude']),
+      distanceKm: asDouble(j['distanceKm']),
       bookingMode: enumFromApiOrNull(BookingMode.values, j['bookingMode']),
       negotiable: j['negotiable'] == true,
+      listingType: type,
+      purpose: enumFromApi(ListingPurpose.values, j['purpose'],
+          fallback: ListingPurpose.forRent),
+      specifications: specs,
     );
+  }
+
+  static PropertyType _propertyType(Json j, ListingTypeInfo? type) =>
+      PropertyTypeLabel.fromCode(type?.code) ??
+      enumFromApi(PropertyType.values, j['propertyType'],
+          fallback: PropertyType.room);
+
+  static RoomType _roomType(Json j, List<ResolvedSpecification> specs) {
+    for (final s in specs) {
+      if (s.code == 'room_type') {
+        final room = RoomTypeLabel.fromCode(s.value);
+        if (room != null) return room;
+      }
+    }
+    return enumFromApi(RoomType.values, j['roomType'],
+        fallback: RoomType.entirePlace);
+  }
+
+  static num? _specNum(List<ResolvedSpecification> specs, String code) {
+    for (final s in specs) {
+      if (s.code == code) return s.numberValue;
+    }
+    return null;
   }
 
   static ListingImage imageFromJson(Json j) => _image(j);
 
   static ListingImage _image(Json j) {
-    // The gallery can carry the URL in any of these:
-    //  - publicUrl: resolved storage URL (may be null when storage isn't configured)
-    //  - objectKey: storage key; seed/demo data stores a full external URL here
-    //  - imageUrl: older responses
     String? clean(Object? v) {
       final s = v is String ? v.trim() : '';
       return s.isEmpty ? null : s;
@@ -54,7 +80,6 @@ class ListingModel {
     final legacyUrl = clean(j['imageUrl']);
     final isAbsoluteKey = objectKey != null &&
         (objectKey.startsWith('http://') || objectKey.startsWith('https://'));
-    // Seed/demo data puts a full external URL in objectKey; never prefix those.
     final url =
         isAbsoluteKey ? objectKey : (publicUrl ?? objectKey ?? legacyUrl ?? '');
     return ListingImage(
@@ -79,6 +104,10 @@ class ListingModel {
     final images = asList(j['images'], _image)
       ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
     final cover = (j['coverImageUrl'] as String?)?.trim();
+    final specs = ListingMetadataModel.resolvedSpecifications(j['specifications']);
+    final type = j['listingType'] != null
+        ? ListingMetadataModel.typeInfo(j['listingType'])
+        : null;
     return ListingDetail(
       id: '${j['id']}',
       title: '${j['title'] ?? ''}',
@@ -95,15 +124,14 @@ class ListingModel {
       pricingType: enumFromApi(PricingType.values, j['pricingType'],
           fallback: PricingType.perMonth),
       verified: j['verified'] == true,
-      maxGuests: asInt(j['maxGuests']),
-      bedrooms: asInt(j['bedrooms']),
-      beds: asInt(j['beds']),
-      bathrooms: asDouble(j['bathrooms']),
-      areaSqFt: asInt(j['areaSqFt']),
-      propertyType: enumFromApi(PropertyType.values, j['propertyType'],
-          fallback: PropertyType.room),
-      roomType: enumFromApi(RoomType.values, j['roomType'],
-          fallback: RoomType.entirePlace),
+      maxGuests: asInt(j['maxGuests']) ?? _specNum(specs, 'max_guests')?.toInt(),
+      bedrooms: asInt(j['bedrooms']) ?? _specNum(specs, 'bedrooms')?.toInt(),
+      beds: asInt(j['beds']) ?? _specNum(specs, 'beds')?.toInt(),
+      bathrooms:
+          asDouble(j['bathrooms']) ?? _specNum(specs, 'bathrooms')?.toDouble(),
+      areaSqFt: asInt(j['areaSqFt']) ?? _specNum(specs, 'area_sqft')?.toInt(),
+      propertyType: _propertyType(j, type),
+      roomType: _roomType(j, specs),
       availableFrom: asDate(j['availableFrom']),
       minStayMonths: asInt(j['minStayMonths']),
       available: j['available'] != false,
@@ -112,7 +140,6 @@ class ListingModel {
       reviewCount: asInt(j['reviewCount']) ?? 0,
       houseRules: asStringList(j['houseRules']),
       area: j['area'] as String?,
-      // The detail response often has coverImageUrl=null; fall back to the first gallery image.
       coverImageUrl: (cover != null && cover.isNotEmpty)
           ? cover
           : (images.isEmpty ? null : images.first.imageUrl),
@@ -126,6 +153,10 @@ class ListingModel {
       negotiable: j['negotiable'] == true,
       isThirdPartyListing: _parseThirdParty(j),
       contactInfo: _parseContactInfo(j),
+      listingType: type,
+      purpose: enumFromApi(ListingPurpose.values, j['purpose'],
+          fallback: ListingPurpose.forRent),
+      specifications: specs,
     );
   }
 
@@ -134,9 +165,7 @@ class ListingModel {
       return j['isThirdPartyListing'] as bool;
     }
     final source = j['submissionSource'] as String?;
-    if (source != null && source.isNotEmpty) {
-      return source != 'HOST_DIRECT';
-    }
+    if (source != null && source.isNotEmpty) return source != 'HOST_DIRECT';
     return null;
   }
 
@@ -182,13 +211,11 @@ class ListingModel {
         'latitude': p.latitude,
         'longitude': p.longitude,
         'pricingType': enumToApi(p.pricingType),
-        'propertyType': enumToApi(p.propertyType),
-        'roomType': enumToApi(p.roomType),
-        'maxGuests': p.maxGuests,
-        'bedrooms': p.bedrooms,
-        'beds': p.beds,
-        'bathrooms': p.bathrooms,
-        'areaSqFt': p.areaSqFt,
+        'bookingMode': p.bookingMode == null ? null : enumToApi(p.bookingMode!),
+        'negotiable': p.negotiable,
+        'listingTypeId': p.listingTypeId,
+        'purpose': enumToApi(p.purpose ?? ListingPurpose.forRent),
+        'specifications': p.specifications.isEmpty ? null : p.specifications,
         'availableFrom':
             p.availableFrom == null ? null : toApiDateTime(p.availableFrom!),
         'minStayMonths': p.minStayMonths,
@@ -196,8 +223,6 @@ class ListingModel {
         'amenityIds': p.amenityIds,
         'area':
             (p.area == null || p.area!.trim().isEmpty) ? null : p.area!.trim(),
-        'bookingMode': p.bookingMode == null ? null : enumToApi(p.bookingMode!),
-        'negotiable': p.negotiable,
         'isThirdPartyListing': p.isThirdPartyListing,
         'contactInfo': _contactInfoToJson(p.contactInfo),
       });
@@ -213,14 +238,9 @@ class ListingModel {
         'longitude': p.longitude,
         'pricingType': p.pricingType == null ? null : enumToApi(p.pricingType!),
         'available': p.available,
-        'maxGuests': p.maxGuests,
-        'bedrooms': p.bedrooms,
-        'beds': p.beds,
-        'bathrooms': p.bathrooms,
-        'areaSqFt': p.areaSqFt,
-        'propertyType':
-            p.propertyType == null ? null : enumToApi(p.propertyType!),
-        'roomType': p.roomType == null ? null : enumToApi(p.roomType!),
+        'listingTypeId': p.listingTypeId,
+        'purpose': p.purpose == null ? null : enumToApi(p.purpose!),
+        'specifications': p.specifications,
         'availableFrom':
             p.availableFrom == null ? null : toApiDateTime(p.availableFrom!),
         'minStayMonths': p.minStayMonths,
@@ -233,7 +253,6 @@ class ListingModel {
         'contactInfo': _contactInfoToJson(p.contactInfo),
       });
 
-  /// ListingFilterRequest, flattened into query params.
   static Map<String, dynamic> filterToQuery(ListingFilter f) => cleanQuery({
         'keyword': f.keyword,
         'minPrice': f.minPrice,
@@ -241,9 +260,10 @@ class ListingModel {
         'latitude': f.latitude,
         'longitude': f.longitude,
         'radiusKm': f.radiusKm,
-        'propertyType':
-            f.propertyType == null ? null : enumToApi(f.propertyType!),
-        'address': f.address,
+        'listingTypeId': f.listingTypeId,
+        'purpose': f.purpose == null ? null : enumToApi(f.purpose!),
+        'bookingMode': f.bookingMode == null ? null : enumToApi(f.bookingMode!),
+        'area': f.area,
         'verifiedOnly': f.verifiedOnly,
         'amenityIds': f.amenityIds,
       });

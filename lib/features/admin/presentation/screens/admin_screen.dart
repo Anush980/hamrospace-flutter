@@ -138,6 +138,11 @@ class _AdminScreenState extends ConsumerState<AdminScreen>
             icon: const Icon(Icons.handyman_outlined),
             onPressed: () => context.push(AppRoutes.adminHomeServices),
           ),
+          IconButton(
+            tooltip: 'Listing types',
+            icon: const Icon(Icons.category_outlined),
+            onPressed: () => context.push(AppRoutes.adminListingTypes),
+          ),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(46),
@@ -1076,6 +1081,32 @@ class _ReviewCard extends ConsumerWidget {
         if (review.comment.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(review.comment, style: t.bodyMedium),
+        ],
+        if (review.imageUrls.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 64,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: review.imageUrls.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (_, i) => ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  resolveMediaUrl(review.imageUrls[i]),
+                  width: 64,
+                  height: 64,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    width: 64,
+                    height: 64,
+                    color: p.surfaceAlt,
+                    child: Icon(Icons.broken_image_outlined, size: 18, color: p.muted),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [

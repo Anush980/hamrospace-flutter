@@ -140,7 +140,7 @@ class _SavedCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${listing.propertyType.label} · ${listing.roomType.label}',
+                        '${listing.typeLabel} · ${listing.isForSale ? 'For sale' : 'For rent'}',
                         style: t.bodySmall?.copyWith(color: p.muted),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

@@ -271,6 +271,11 @@ class _LoggedInProfile extends ConsumerWidget {
                 onTap: () => context.push(AppRoutes.host),
               ),
               _NavRow(
+                icon: Icons.mail_outline_rounded,
+                label: 'Inquiries',
+                onTap: () => context.push(AppRoutes.inquiries),
+              ),
+              _NavRow(
                 icon: Icons.handyman_outlined,
                 label: 'My home services',
                 onTap: () => context.push(AppRoutes.myHomeServices),

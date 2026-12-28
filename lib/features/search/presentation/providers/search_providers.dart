@@ -124,7 +124,9 @@ enum SearchSort {
 /// Number of active filters (keyword not counted) for the badge on the filter button.
 int activeFilterCount(ListingFilter f) =>
     ((f.minPrice != null || f.maxPrice != null) ? 1 : 0) +
-    (f.propertyType != null ? 1 : 0) +
+    (f.listingTypeId != null ? 1 : 0) +
+    (f.purpose != null ? 1 : 0) +
+    (f.bookingMode != null ? 1 : 0) +
     (f.verifiedOnly == true ? 1 : 0) +
     (f.amenityIds.isNotEmpty ? 1 : 0) +
     (f.latitude != null ? 1 : 0);

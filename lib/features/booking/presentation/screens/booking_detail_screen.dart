@@ -1873,11 +1873,14 @@ Future<void> _showPayMethodSheet(
   if (chosen == null || !context.mounted) return;
   if (chosen == PaymentMethod.khalti) {
     final paid = await PayBookingSheet.show(context, booking);
+    if (!context.mounted) return;
+    // Reload even when payment failed: an expired payment window now persists
+    // as EXPIRED on the booking and the screen must reflect it.
+    await onReload();
     if (!context.mounted || paid != true) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Payment successful. Your booking is confirmed.')),
     );
-    await onReload();
     return;
   }
 
@@ -1886,7 +1889,7 @@ Future<void> _showPayMethodSheet(
   onBusy(false);
   if (!context.mounted) return;
   res.fold(
-    (f) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(f.message))),
+    (f) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(f.displayMessage))),
     (_) async {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Booking confirmed. Pay cash when you arrive.')),

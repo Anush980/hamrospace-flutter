@@ -8,6 +8,7 @@ import 'package:hamrospace/core/widgets/app_button.dart';
 import 'package:hamrospace/core/widgets/app_text_field.dart';
 import 'package:hamrospace/core/widgets/state_views.dart';
 import 'package:hamrospace/features/auth/presentation/providers/auth_controller.dart';
+import 'package:hamrospace/features/profile/domain/entities/profile_enums.dart';
 import 'package:hamrospace/features/profile/domain/entities/user_profile.dart';
 import 'package:hamrospace/features/profile/presentation/providers/profile_providers.dart';
 
@@ -58,8 +59,15 @@ class _FormState extends ConsumerState<_Form> {
   late final _address =
       TextEditingController(text: widget.profile.address ?? '');
   late final _bio = TextEditingController(text: widget.profile.bio ?? '');
+  AddressType? _addressType;
   bool _loading = false;
   Failure? _failure;
+
+  @override
+  void initState() {
+    super.initState();
+    _addressType = widget.profile.addressType;
+  }
 
   @override
   void dispose() {
@@ -85,6 +93,7 @@ class _FormState extends ConsumerState<_Form> {
       whatsappNumber: _opt(_whatsapp),
       payoutKhaltiNumber: _opt(_payoutKhalti),
       payoutAccountDetails: _opt(_payoutAccount),
+      addressType: _addressType,
       address: _opt(_address),
       bio: _opt(_bio),
     ));
@@ -146,6 +155,35 @@ class _FormState extends ConsumerState<_Form> {
             enabled: !_loading,
             textInputAction: TextInputAction.next,
           ),
+          const SizedBox(height: 16),
+          Text('Address type', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final type in AddressType.values)
+              ChoiceChip(
+                label: Text(switch (type) {
+                  AddressType.home => 'Home',
+                  AddressType.office => 'Office',
+                  AddressType.work => 'Work',
+                }),
+                selected: _addressType == type,
+                onSelected: _loading
+                    ? null
+                    : (_) => setState(() {
+                          _addressType = _addressType == type ? null : type;
+                        }),
+              ),
+          ]),
+          if (f?.errorFor('addressType') != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              f!.errorFor('addressType')!,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
           const SizedBox(height: 16),
           AppTextField(
             label: 'Address',

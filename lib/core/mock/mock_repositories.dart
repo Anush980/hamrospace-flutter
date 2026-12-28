@@ -161,9 +161,16 @@ class MockListingRepository implements ListingRepository {
               l.description.toLowerCase().contains(k))
           .toList();
     }
-    if (filter.propertyType != null) {
-      items =
-          items.where((l) => l.propertyType == filter.propertyType).toList();
+    if (filter.listingTypeId != null && filter.listingTypeId!.isNotEmpty) {
+      items = items.where((l) => l.listingType?.id == filter.listingTypeId).toList();
+    } else if (filter.propertyType != null) {
+      items = items.where((l) => l.propertyType == filter.propertyType).toList();
+    }
+    if (filter.purpose != null) {
+      items = items.where((l) => l.purpose == filter.purpose).toList();
+    }
+    if (filter.bookingMode != null) {
+      items = items.where((l) => l.bookingMode == filter.bookingMode).toList();
     }
     if (filter.verifiedOnly == true) {
       items = items.where((l) => l.verified).toList();
@@ -223,8 +230,10 @@ class MockListingRepository implements ListingRepository {
         longitude: params.longitude,
         status: ListingStatus.pending,
         pricingType: params.pricingType,
-        propertyType: params.propertyType,
-        roomType: params.roomType,
+        propertyType: params.propertyType ?? PropertyType.room,
+        roomType: params.roomType ?? RoomType.entirePlace,
+        purpose: params.purpose ?? ListingPurpose.forRent,
+        bookingMode: params.bookingMode,
         maxGuests: params.maxGuests,
         bedrooms: params.bedrooms,
         beds: params.beds,

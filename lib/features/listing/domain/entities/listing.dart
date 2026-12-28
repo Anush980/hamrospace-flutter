@@ -1,6 +1,7 @@
 import 'package:hamrospace/core/utils/privacy.dart';
 import 'package:hamrospace/features/amenity/domain/entities/amenity.dart';
 import 'package:hamrospace/features/listing/domain/entities/listing_enums.dart';
+import 'package:hamrospace/features/listing/domain/entities/listing_metadata.dart';
 
 class ListingSummary {
   const ListingSummary({
@@ -26,6 +27,9 @@ class ListingSummary {
     this.distanceKm,
     this.bookingMode,
     this.negotiable = false,
+    this.listingType,
+    this.purpose = ListingPurpose.forRent,
+    this.specifications = const [],
   });
 
   final String id;
@@ -47,8 +51,27 @@ class ListingSummary {
   final double? distanceKm;
   final BookingMode? bookingMode;
   final bool negotiable;
+
+  /// Metadata-backed type and purpose (new listing contract).
+  final ListingTypeInfo? listingType;
+  final ListingPurpose purpose;
+  final List<ResolvedSpecification> specifications;
+
+  /// Legacy display fallbacks derived from [listingType] / [specifications]
+  /// when the backend does not send them.
   final PropertyType propertyType;
   final RoomType roomType;
+
+  String get typeLabel => listingType?.name ?? propertyType.label;
+  bool get isForSale => purpose == ListingPurpose.forSale;
+
+  ResolvedSpecification? spec(String code) {
+    for (final s in specifications) {
+      if (s.code == code) return s;
+    }
+    return null;
+  }
+
   final bool verified;
   final bool available;
 
@@ -149,6 +172,9 @@ class ListingDetail {
     this.negotiable = false,
     this.isThirdPartyListing,
     this.contactInfo,
+    this.listingType,
+    this.purpose = ListingPurpose.forRent,
+    this.specifications = const [],
   });
 
   final String id;
@@ -193,6 +219,22 @@ class ListingDetail {
   final bool? isThirdPartyListing;
   final ListingContactInfo? contactInfo;
 
+  /// Metadata-backed type and purpose (new listing contract).
+  final ListingTypeInfo? listingType;
+  final ListingPurpose purpose;
+  final List<ResolvedSpecification> specifications;
+
+  String get typeLabel => listingType?.name ?? propertyType.label;
+  bool get isForSale => purpose == ListingPurpose.forSale;
+  bool get isInquiryOnly => bookingMode == BookingMode.inquiry;
+
+  ResolvedSpecification? spec(String code) {
+    for (final s in specifications) {
+      if (s.code == code) return s;
+    }
+    return null;
+  }
+
   /// False when the backend sent no coordinates (they arrive as 0,0, which is open ocean on a map).
   bool get hasLocation => latitude.abs() > 0.0001 || longitude.abs() > 0.0001;
 
@@ -212,6 +254,10 @@ class ListingFilter {
     this.address,
     this.verifiedOnly,
     this.amenityIds = const [],
+    this.listingTypeId,
+    this.purpose,
+    this.bookingMode,
+    this.area,
   });
 
   static const empty = ListingFilter();
@@ -227,6 +273,10 @@ class ListingFilter {
   final String? address;
   final bool? verifiedOnly;
   final List<String> amenityIds;
+  final String? listingTypeId;
+  final ListingPurpose? purpose;
+  final BookingMode? bookingMode;
+  final String? area;
 
   /// Pass `null` explicitly to clear a field; omit it to keep the current value.
   ListingFilter copyWith({
@@ -240,6 +290,10 @@ class ListingFilter {
     Object? address = _unset,
     Object? verifiedOnly = _unset,
     List<String>? amenityIds,
+    Object? listingTypeId = _unset,
+    Object? purpose = _unset,
+    Object? bookingMode = _unset,
+    Object? area = _unset,
   }) {
     T? pick<T>(Object? v, T? current) =>
         identical(v, _unset) ? current : v as T?;
@@ -254,6 +308,10 @@ class ListingFilter {
       address: pick<String>(address, this.address),
       verifiedOnly: pick<bool>(verifiedOnly, this.verifiedOnly),
       amenityIds: amenityIds ?? this.amenityIds,
+      listingTypeId: pick<String>(listingTypeId, this.listingTypeId),
+      purpose: pick<ListingPurpose>(purpose, this.purpose),
+      bookingMode: pick<BookingMode>(bookingMode, this.bookingMode),
+      area: pick<String>(area, this.area),
     );
   }
 }
@@ -268,8 +326,11 @@ class ListingCreateParams {
     required this.latitude,
     required this.longitude,
     required this.pricingType,
-    required this.propertyType,
-    required this.roomType,
+    this.propertyType,
+    this.roomType,
+    this.listingTypeId,
+    this.purpose,
+    this.specifications = const {},
     this.tagline,
     this.deposit,
     this.maxGuests,
@@ -297,8 +358,13 @@ class ListingCreateParams {
   final double latitude;
   final double longitude;
   final PricingType pricingType;
-  final PropertyType propertyType;
-  final RoomType roomType;
+
+  /// Legacy values kept for call-site compatibility; the API now uses metadata.
+  final PropertyType? propertyType;
+  final RoomType? roomType;
+  final String? listingTypeId;
+  final ListingPurpose? purpose;
+  final Map<String, dynamic> specifications;
   final int? maxGuests;
   final int? bedrooms;
   final int? beds;
@@ -335,6 +401,9 @@ class ListingUpdateParams {
     this.areaSqFt,
     this.propertyType,
     this.roomType,
+    this.listingTypeId,
+    this.purpose,
+    this.specifications,
     this.availableFrom,
     this.minStayMonths,
     this.houseRules,
@@ -363,6 +432,9 @@ class ListingUpdateParams {
   final int? areaSqFt;
   final PropertyType? propertyType;
   final RoomType? roomType;
+  final String? listingTypeId;
+  final ListingPurpose? purpose;
+  final Map<String, dynamic>? specifications;
   final DateTime? availableFrom;
   final int? minStayMonths;
   final List<String>? houseRules;
@@ -396,6 +468,9 @@ extension ListingDetailSummary on ListingDetail {
         longitude: longitude,
         bookingMode: bookingMode,
         negotiable: negotiable,
+        listingType: listingType,
+        purpose: purpose,
+        specifications: specifications,
         coverImageUrl: (coverImageUrl != null && coverImageUrl!.isNotEmpty)
             ? coverImageUrl
             : (images.isEmpty ? null : images.first.imageUrl),

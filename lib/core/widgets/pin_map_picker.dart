@@ -24,6 +24,8 @@ class PinMapPicker extends ConsumerStatefulWidget {
     this.confirmLabel = 'Confirm Location',
     this.onSkip,
     this.skipLabel = 'Skip',
+    this.onBack,
+    this.backLabel = 'Back',
     this.initial,
     this.topLeft,
     this.topRight,
@@ -37,6 +39,8 @@ class PinMapPicker extends ConsumerStatefulWidget {
   final String confirmLabel;
   final VoidCallback? onSkip;
   final String skipLabel;
+  final VoidCallback? onBack;
+  final String backLabel;
   final LatLng? initial;
   final Widget? topLeft;
   final Widget? topRight;
@@ -419,7 +423,7 @@ class _PinMapPickerState extends ConsumerState<PinMapPicker> {
                 ),
               ]),
               const SizedBox(height: 14),
-              if (widget.onSkip == null)
+              if (widget.onBack == null && widget.onSkip == null)
                 AppButton(
                   label: widget.confirmLabel,
                   onPressed: _moving
@@ -429,16 +433,28 @@ class _PinMapPickerState extends ConsumerState<PinMapPicker> {
                 )
               else
                 Row(children: [
-                  Expanded(
-                    child: AppButton(
-                      label: widget.skipLabel,
-                      variant: AppButtonVariant.secondary,
-                      onPressed: _moving ? null : widget.onSkip,
+                  if (widget.onBack != null) ...[
+                    Expanded(
+                      child: AppButton(
+                        label: widget.backLabel,
+                        variant: AppButtonVariant.secondary,
+                        onPressed: widget.onBack,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
+                    const SizedBox(width: 10),
+                  ],
+                  if (widget.onSkip != null) ...[
+                    Expanded(
+                      child: AppButton(
+                        label: widget.skipLabel,
+                        variant: AppButtonVariant.secondary,
+                        onPressed: _moving ? null : widget.onSkip,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
                   Expanded(
-                    flex: 2,
+                    flex: widget.onBack == null && widget.onSkip != null ? 2 : 1,
                     child: AppButton(
                       label: widget.confirmLabel,
                       onPressed: _moving

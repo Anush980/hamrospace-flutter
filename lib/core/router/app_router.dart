@@ -24,6 +24,7 @@ import 'package:hamrospace/features/home_service/presentation/screens/submit_hom
 import 'package:hamrospace/features/home_service/presentation/screens/home_service_detail_screen.dart';
 import 'package:hamrospace/features/home_service/presentation/screens/admin_home_services_screen.dart';
 import 'package:hamrospace/features/admin/presentation/screens/admin_screen.dart';
+import 'package:hamrospace/features/admin/presentation/screens/admin_listing_types_screen.dart';
 import 'package:hamrospace/features/home/presentation/screens/home_screen.dart';
 import 'package:hamrospace/features/home/presentation/screens/home_shell.dart';
 import 'package:hamrospace/features/profile/presentation/screens/account_settings_screen.dart';
@@ -44,6 +45,7 @@ import 'package:hamrospace/features/saved/presentation/screens/saved_screen.dart
 import 'package:hamrospace/features/listing/presentation/screens/listing_detail_screen.dart';
 import 'package:hamrospace/features/profile/presentation/screens/profile_screen.dart';
 import 'package:hamrospace/features/notification/presentation/screens/notifications_screen.dart';
+import 'package:hamrospace/features/inquiry/presentation/screens/inquiries_screen.dart';
 
 class AppRoutes {
   const AppRoutes._();
@@ -65,11 +67,13 @@ class AppRoutes {
   static const submitHomeService = '/home-services/submit';
   static const myHomeServices = '/home-services/mine';
   static const adminHomeServices = '/admin/home-services';
+  static const adminListingTypes = '/admin/listing-types';
   static const bookingsTab = '/home/bookings';
   static const host = '/host/listings'; // My listings (opened from Profile)
   static const profile = '/home/profile';
 
   static const bookings = '/bookings';
+  static const inquiries = '/inquiries';
   static const activity = '/activity';
   static const notifications = '/notifications';
   static const viewProfile = '/profile/view';
@@ -222,6 +226,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: AppRoutes.bookings, builder: (_, __) => const BookingsScreen()),
       GoRoute(
+          path: AppRoutes.inquiries, builder: (_, __) => const InquiriesScreen()),
+      GoRoute(
         path: AppRoutes.bookingPattern,
         builder: (_, state) => BookingDetailScreen(
           id: state.pathParameters['id']!,
@@ -288,6 +294,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.adminHomeServices,
         builder: (_, __) => const AdminHomeServicesScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.adminListingTypes,
+        builder: (_, __) => const AdminListingTypesScreen(),
       ),
       GoRoute(
           path: AppRoutes.viewProfile,

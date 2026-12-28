@@ -307,7 +307,7 @@ class AdminRemoteDataSource {
   }) =>
       _api.post(
         ApiEndpoints.amenities,
-        query: {
+        body: {
           'name': name,
           if (description != null && description.trim().isNotEmpty)
             'description': description.trim(),
@@ -329,8 +329,7 @@ class AdminRemoteDataSource {
   }) =>
       _api.patch(
         '${ApiEndpoints.amenities}/$id',
-        query: {
-          'id': id,
+        body: {
           'name': name,
           if (description != null && description.trim().isNotEmpty)
             'description': description.trim(),
@@ -344,7 +343,6 @@ class AdminRemoteDataSource {
 
   Future<void> deleteAmenity(String id) => _api.delete(
         '${ApiEndpoints.amenities}/$id',
-        query: {'id': id},
         parse: ignoreData,
       );
 

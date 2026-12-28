@@ -1,13 +1,19 @@
+import 'dart:io';
+
+import 'package:hamrospace/core/error/failure.dart';
 import 'package:hamrospace/core/network/api_client.dart';
 import 'package:hamrospace/core/network/api_endpoints.dart';
+import 'package:hamrospace/core/network/presigned_uploader.dart';
 import 'package:hamrospace/core/pagination/page_result.dart';
+import 'package:hamrospace/core/utils/image_types.dart';
 import 'package:hamrospace/core/utils/json_helpers.dart';
 import 'package:hamrospace/features/home_service/data/models/home_service_models.dart';
 import 'package:hamrospace/features/home_service/domain/entities/home_service.dart';
 
 class HomeServiceRemoteDataSource {
-  const HomeServiceRemoteDataSource(this._api);
+  const HomeServiceRemoteDataSource(this._api, this._uploader);
   final ApiClient _api;
+  final PresignedUploader _uploader;
 
   Future<List<ServiceCategory>> getCategories() => _api.get(
         ApiEndpoints.homeServiceCategories,
@@ -35,7 +41,6 @@ class HomeServiceRemoteDataSource {
     double? latitude,
     double? longitude,
     double? radiusKm,
-    String? sort,
     PageRequest page = const PageRequest(),
   }) =>
       _api.get(
@@ -49,7 +54,6 @@ class HomeServiceRemoteDataSource {
           if (latitude != null) 'latitude': latitude,
           if (longitude != null) 'longitude': longitude,
           if (radiusKm != null) 'radiusKm': radiusKm,
-          if (sort != null && sort.isNotEmpty) 'sort': sort,
         },
         parse: (d) => PageResult.fromJson(d, HomeServiceProviderModel.fromJson),
       );
@@ -186,6 +190,45 @@ class HomeServiceRemoteDataSource {
         parse: ignoreData,
       );
 
+  /// presign -> PUT to storage -> confirm. The confirm response carries the
+  /// updated provider with a resolved public photo URL.
+  Future<HomeServiceProvider> uploadImage(String id, String filePath) async {
+    final contentType = imageContentType(filePath);
+    if (contentType == null) {
+      throw const ApiException(Failure(
+        type: FailureType.validation,
+        message: 'Only JPG, PNG or WEBP photos can be uploaded.',
+      ));
+    }
+    final presigned = await _api.post<HomeServiceUpload>(
+      ApiEndpoints.homeServiceImagePresign(id),
+      body: {
+        'fileName': fileNameOf(filePath),
+        'contentType': contentType,
+        'size': File(filePath).lengthSync(),
+      },
+      parse: (d) => HomeServiceUpload.fromJson(asJson(d)),
+    );
+    await _uploader.put(
+      url: presigned.uploadUrl,
+      path: filePath,
+      contentType: contentType,
+    );
+    return confirmImage(id, presigned.objectKey);
+  }
+
+  Future<HomeServiceProvider> confirmImage(String id, String objectKey) =>
+      _api.post(
+        ApiEndpoints.homeServiceImageConfirm(id),
+        body: {'objectKey': objectKey},
+        parse: (d) => HomeServiceProviderModel.fromJson(asJson(d)),
+      );
+
+  Future<HomeServiceProvider> removeImage(String id) => _api.delete(
+        ApiEndpoints.homeServiceImage(id),
+        parse: (d) => HomeServiceProviderModel.fromJson(asJson(d)),
+      );
+
   Future<PageResult<HomeServiceProvider>> getMyHomeServices(
           {PageRequest page = const PageRequest()}) =>
       _api.get(
@@ -212,5 +255,26 @@ class HomeServiceRemoteDataSource {
   Future<void> deleteHomeService(String id) => _api.delete(
         ApiEndpoints.adminHomeService(id),
         parse: ignoreData,
+      );
+}
+
+class HomeServiceUpload {
+  const HomeServiceUpload({
+    required this.uploadUrl,
+    required this.objectKey,
+    required this.publicUrl,
+    required this.expiresInSeconds,
+  });
+
+  final String uploadUrl;
+  final String objectKey;
+  final String publicUrl;
+  final int expiresInSeconds;
+
+  factory HomeServiceUpload.fromJson(Json j) => HomeServiceUpload(
+        uploadUrl: '${j['uploadUrl'] ?? ''}',
+        objectKey: '${j['objectKey'] ?? ''}',
+        publicUrl: '${j['publicUrl'] ?? ''}',
+        expiresInSeconds: asInt(j['expiresInSeconds']) ?? 0,
       );
 }

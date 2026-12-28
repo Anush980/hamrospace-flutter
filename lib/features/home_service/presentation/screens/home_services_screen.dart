@@ -55,7 +55,6 @@ class _HomeServicesScreenState extends ConsumerState<HomeServicesScreen> {
       categoryId: filter.categoryId,
       q: t,
       radiusKm: filter.radiusKm,
-      sort: filter.sort,
     );
     if (t.isNotEmpty) {
       ref.read(homeServiceSearchHistoryProvider.notifier).add(t);
@@ -117,7 +116,6 @@ class _HomeServicesScreenState extends ConsumerState<HomeServicesScreen> {
                           categoryId: filter.categoryId,
                           q: v,
                           radiusKm: filter.radiusKm,
-                          sort: filter.sort,
                         );
                       },
                       onSubmitted: _submitSearch,
@@ -196,7 +194,6 @@ class _HomeServicesScreenState extends ConsumerState<HomeServicesScreen> {
                             categoryId: null,
                             q: filter.q,
                             radiusKm: filter.radiusKm,
-                            sort: filter.sort,
                           ),
                         ),
                         for (final c in ordered)
@@ -211,7 +208,6 @@ class _HomeServicesScreenState extends ConsumerState<HomeServicesScreen> {
                               categoryId: c.id,
                               q: filter.q,
                               radiusKm: filter.radiusKm,
-                              sort: filter.sort,
                             ),
                           ),
                       ],
@@ -220,23 +216,6 @@ class _HomeServicesScreenState extends ConsumerState<HomeServicesScreen> {
                 },
                 loading: () => const SizedBox(height: 44),
                 error: (_, __) => const SizedBox(height: 44),
-              ),
-              const SizedBox(height: 14),
-              _SortChips(
-                selected: filter.sort,
-                radiusKm: filter.radiusKm,
-                onSortChanged: (sort) {
-                  ref
-                      .read(homeServiceFilterProvider(widget.initialCategoryId)
-                          .notifier)
-                      .state = HomeServiceFilter(
-                    categoryId: filter.categoryId,
-                    q: filter.q,
-                    radiusKm: filter.radiusKm,
-                    sort: sort,
-                  );
-                },
-                onDistanceTap: () => _showRadiusFilter(context, ref, filter),
               ),
               const SizedBox(height: 16),
               providersAsync.when(
@@ -335,7 +314,6 @@ class _HomeServicesScreenState extends ConsumerState<HomeServicesScreen> {
       categoryId: filter.categoryId,
       q: filter.q,
       radiusKm: radius,
-      sort: filter.sort,
     );
   }
 }
@@ -589,134 +567,6 @@ class _Chip extends StatelessWidget {
   }
 }
 
-class _SortChips extends StatelessWidget {
-  const _SortChips({
-    required this.selected,
-    required this.radiusKm,
-    required this.onSortChanged,
-    required this.onDistanceTap,
-  });
-  final String selected;
-  final double? radiusKm;
-  final ValueChanged<String> onSortChanged;
-  final VoidCallback onDistanceTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isPrice = selected == 'price_asc' || selected == 'price_desc';
-    final priceIcon = switch (selected) {
-      'price_asc' => Icons.arrow_upward_rounded,
-      'price_desc' => Icons.arrow_downward_rounded,
-      _ => Icons.unfold_more_rounded,
-    };
-    final distanceLabel = radiusKm == null
-        ? 'Any distance'
-        : 'Within ${radiusKm!.toStringAsFixed(0)} km';
-
-    return SizedBox(
-      height: 38,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          _QuickChip(
-            label: 'Nearest',
-            selected: selected == 'nearest',
-            onTap: () => onSortChanged('nearest'),
-            tooltip: 'Sort by nearest',
-          ),
-          const SizedBox(width: 8),
-          _QuickChip(
-            label: 'Price',
-            selected: isPrice,
-            trailingIcon: priceIcon,
-            onTap: () {
-              // Same toggle behavior as search: low->high then high->low.
-              final next = selected == 'price_asc' ? 'price_desc' : 'price_asc';
-              onSortChanged(next);
-            },
-            tooltip: selected == 'price_asc'
-                ? 'Price: low to high. Tap for high to low.'
-                : selected == 'price_desc'
-                    ? 'Price: high to low. Tap for low to high.'
-                    : 'Sort by price',
-          ),
-          const SizedBox(width: 8),
-          _QuickChip(
-            label: distanceLabel,
-            selected: radiusKm != null,
-            trailingIcon: Icons.keyboard_arrow_down_rounded,
-            onTap: onDistanceTap,
-            tooltip: 'Change distance filter',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _QuickChip extends StatelessWidget {
-  const _QuickChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.trailingIcon,
-    this.tooltip,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final IconData? trailingIcon;
-  final String? tooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = selected ? context.palette.ink : context.palette.muted;
-    final chip = Material(
-      color: selected ? context.palette.surfaceAlt : context.palette.surface,
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: selected
-              ? context.palette.ink.withValues(alpha: 0.35)
-              : context.palette.line,
-        ),
-      ),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 38),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          alignment: Alignment.center,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  color: fg,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              if (trailingIcon != null) ...[
-                const SizedBox(width: 4),
-                Icon(trailingIcon, size: 16, color: fg),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: tooltip == null ? chip : Tooltip(message: tooltip!, child: chip),
-    );
-  }
-}
 
 class _ProviderCard extends StatelessWidget {
   const _ProviderCard({required this.item});

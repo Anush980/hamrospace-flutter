@@ -64,7 +64,7 @@ class ListingTile extends StatelessWidget {
                   Text(listing.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall),
                   const SizedBox(height: 2),
                   Text(
-                    '${listing.propertyType.label}${distanceKm != null ? ' \u00b7 ${distanceKm!.toStringAsFixed(1)} km away' : ''}',
+                    '${listing.typeLabel}${distanceKm != null ? ' \u00b7 ${distanceKm!.toStringAsFixed(1)} km away' : ''}',
                     style: t.bodySmall,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
