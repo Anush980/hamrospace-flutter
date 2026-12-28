@@ -327,6 +327,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
           }
         }
         if (!_editing) _applyDefaults(info);
+        if (!_editing && _draftGenerated) _refreshGeneratedTextIfNotEdited();
       });
       _scheduleSave();
     }
@@ -663,6 +664,58 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
   }
 
 
+
+  /// Refresh only fields the user has not edited by hand.
+  void _refreshGeneratedTextIfNotEdited() {
+    final draft = _buildDraft();
+    if (!_titleEdited) _title.text = draft.title;
+    if (!_descriptionEdited) _description.text = draft.description;
+    _draftGenerated = true;
+  }
+
+  void _regenerateText() {
+    final draft = _buildDraft();
+    setState(() {
+      _title.text = draft.title;
+      _description.text = draft.description;
+      _titleEdited = false;
+      _descriptionEdited = false;
+      _draftGenerated = true;
+    });
+    _scheduleSave();
+  }
+
+  void _applyPurpose(ListingPurpose next) {
+    if (_purpose == next) return;
+    setState(() {
+      _purpose = next;
+      final modes = _allowedBookingModes;
+      if (modes.isNotEmpty && !modes.contains(_bookingMode)) {
+        _bookingMode = modes.first;
+      }
+      if (_draftGenerated) _refreshGeneratedTextIfNotEdited();
+    });
+    _scheduleSave();
+  }
+
+  void _reconcileConfigValues(ListingFormConfig? cfg) {
+    if (cfg == null || _editing) return;
+    final allowedCodes = cfg.specifications.map((s) => s.code).toSet();
+    final allowedAmenities = cfg.amenities.toSet();
+    final changed = _specValues.keys.any((k) => !allowedCodes.contains(k)) ||
+        _specControllers.keys.any((k) => !allowedCodes.contains(k)) ||
+        (allowedAmenities.isNotEmpty &&
+            _amenities.any((id) => !allowedAmenities.contains(id)));
+    if (!changed) return;
+    _specValues.removeWhere((k, _) => !allowedCodes.contains(k));
+    for (final key in _specControllers.keys.where((k) => !allowedCodes.contains(k)).toList()) {
+      _specControllers.remove(key)?.dispose();
+    }
+    if (allowedAmenities.isNotEmpty) {
+      _amenities.removeWhere((id) => !allowedAmenities.contains(id));
+    }
+    _scheduleSave();
+  }
 
   // --------------------------------------------------------------- navigation
 
@@ -1652,6 +1705,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
         : ref.watch(listingFormConfigProvider(_listingTypeId!));
     _formConfig = configAsync.valueOrNull;
     _applyConfigSafeDefaults(_formConfig);
+    _reconcileConfigValues(_formConfig);
 
     final total = _steps.length;
     final current = _currentStep;
@@ -2101,7 +2155,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
             values: purposes,
             labels: {for (final v in purposes) v: v.label},
             value: _purpose,
-            onChanged: (v) => setState(() => _purpose = v),
+            onChanged: _applyPurpose,
           ),
       ],
     ]);
@@ -2763,6 +2817,16 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
           ),
         ]),
         const SizedBox(height: 16),
+        if (_titleEdited || _descriptionEdited)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              key: const Key('wizard-regenerate-text'),
+              onPressed: _busy ? null : _regenerateText,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Regenerate'),
+            ),
+          ),
         AppTextField(
           key: const Key('wizard-title-field'),
           label: 'Title',

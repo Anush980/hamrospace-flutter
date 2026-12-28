@@ -172,4 +172,27 @@ void main() {
     await store.discard('host@example.com');
     expect(await File(copied).exists(), isFalse);
   });
+
+  testWidgets('Regenerate replaces edited title and description only on request', (tester) async {
+    await _pump(tester, prefsValues: {
+      'add_listing_draft_v3_host@example.com': jsonEncode(_draft(
+        title: 'My own title',
+        step: 5,
+      )),
+    });
+    await tester.tap(find.byKey(const Key('draft-continue')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final titleFinder = find.descendant(
+      of: find.byKey(const Key('wizard-title-field')),
+      matching: find.byType(EditableText),
+    );
+    expect(tester.widget<EditableText>(titleFinder).controller.text, 'My own title');
+    expect(find.byKey(const Key('wizard-regenerate-text')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('wizard-regenerate-text')));
+    await tester.pump();
+    expect(tester.widget<EditableText>(titleFinder).controller.text, isNot('My own title'));
+    expect(find.byKey(const Key('wizard-regenerate-text')), findsNothing);
+  });
 }
