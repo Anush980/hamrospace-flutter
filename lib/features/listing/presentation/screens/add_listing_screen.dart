@@ -1855,8 +1855,12 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
   }
 
   Widget _guestAccessStep(AppPalette p, TextTheme t, Duration anim) {
+    final options = _roomOptions()
+        .where((option) => !(_type == PropertyType.room &&
+            option.$1 == RoomType.entirePlace))
+        .toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      for (final option in _roomOptions()) ...[
+      for (final option in options) ...[
         _OptionCard(
           key: Key('wizard-room-option-${option.$1.name}'),
           icon: option.$4,

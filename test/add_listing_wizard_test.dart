@@ -114,9 +114,31 @@ Future<void> _pump(
 void main() {
   testWidgets('Room shows only private/shared, House shows all three, '
       'Land skips the guest-access step', (tester) async {
-    await _pump(tester);
+    final room = _type('room-id', 'ROOM', 'Room');
+    final house = _type('house-id', 'HOUSE', 'House');
+    final land = _type('land-id', 'LAND', 'Land',
+        purposes: const [ListingPurpose.forSale]);
+    final config = ListingFormConfig(
+      listingType: room,
+      specifications: const [
+        FormSpecification(
+          id: 'rt',
+          code: 'room_type',
+          name: 'Room type',
+          inputType: SpecInputType.select,
+          options: ['ENTIRE_PLACE', 'PRIVATE_ROOM', 'SHARED_ROOM'],
+          required: true,
+          displayOrder: 1,
+        ),
+      ],
+      amenities: const [],
+    );
+    await _pump(tester, types: [room, house, land], formConfig: config);
 
-    // The default type is Room. Continue opens the guest-access question.
+    // Select the Room type and continue to the guest-access question.
+    await tester.tap(find.byKey(const Key('wizard-type-ROOM')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byKey(const Key('wizard-continue')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -141,7 +163,32 @@ void main() {
   });
 
   testWidgets('Land skips the guest-access step', (tester) async {
-    await _pump(tester);
+    final land = _type('land-id', 'LAND', 'Land',
+        purposes: const [ListingPurpose.forSale]);
+    final landConfig = ListingFormConfig(
+      listingType: land,
+      specifications: const [
+        FormSpecification(
+          id: 'la',
+          code: 'land_area',
+          name: 'Land area',
+          inputType: SpecInputType.number,
+          required: true,
+          displayOrder: 1,
+        ),
+        FormSpecification(
+          id: 'lu',
+          code: 'land_unit',
+          name: 'Land unit',
+          inputType: SpecInputType.select,
+          options: ['Aana', 'Sq. Ft.'],
+          required: true,
+          displayOrder: 2,
+        ),
+      ],
+      amenities: const [],
+    );
+    await _pump(tester, types: [land], formConfig: landConfig);
 
     final landTile = find.byKey(const Key('wizard-type-LAND'));
     await tester.scrollUntilVisible(landTile, 200, scrollable: find.byType(Scrollable).first);
@@ -160,6 +207,29 @@ void main() {
   testWidgets('Land basics has no bedrooms or guests fields', (tester) async {
     final type = _type('land-id', 'LAND', 'Land',
         purposes: const [ListingPurpose.forSale]);
+    final landConfig = ListingFormConfig(
+      listingType: type,
+      specifications: const [
+        FormSpecification(
+          id: 'la',
+          code: 'land_area',
+          name: 'Land area',
+          inputType: SpecInputType.number,
+          required: true,
+          displayOrder: 1,
+        ),
+        FormSpecification(
+          id: 'lu',
+          code: 'land_unit',
+          name: 'Land unit',
+          inputType: SpecInputType.select,
+          options: ['Aana', 'Sq. Ft.'],
+          required: true,
+          displayOrder: 2,
+        ),
+      ],
+      amenities: const [],
+    );
     await _pump(
       tester,
       initial: _listing(
@@ -168,12 +238,13 @@ void main() {
         purpose: ListingPurpose.forSale,
       ),
       types: [type],
+      formConfig: landConfig,
     );
 
     expect(find.text('Review and save'), findsOneWidget);
     await tester.tap(find.byKey(const Key('wizard-edit-details')));
     await tester.pump();
-  await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Tell us about the land'), findsOneWidget);
     expect(find.byKey(const Key('wizard-bedrooms-stepper')), findsNothing);

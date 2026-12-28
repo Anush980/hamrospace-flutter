@@ -85,29 +85,28 @@ void main() {
     expect(find.text('Payment method'), findsNothing);
     expect(find.text('Cancel Request'), findsOneWidget);
     expect(find.text('Cancel'), findsNothing);
-
-    final button = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Cancel Request'),
-    );
-    expect(
-      button.style?.backgroundColor?.resolve(<WidgetState>{}),
-      const Color(0xFFD92D20),
-    );
+    expect(find.widgetWithText(TextButton, 'Cancel Request'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Cancel Request'), findsNothing);
   });
 
   testWidgets('accepted booking unlocks the payment section with cash and Khalti',
       (tester) async {
     await _pump(tester, status: 'ACCEPTED', asHost: false);
 
-    expect(find.text('Confirm your booking'), findsOneWidget);
-    expect(find.text('Confirm Booking'), findsOneWidget);
-    expect(find.text('Payment method'), findsOneWidget);
+    expect(find.textContaining('Confirm your booking'), findsOneWidget);
+    expect(find.text('Pay'), findsOneWidget);
+    expect(find.text('Cancel Request'), findsOneWidget);
+
+    // The payment method sheet opens from the Pay action.
+    await tester.tap(find.text('Pay'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose payment method'), findsOneWidget);
     expect(find.text('Cash on door'), findsOneWidget);
     expect(find.text('Khalti'), findsOneWidget);
     // Khalti is rendered but disabled while KHALTI_ENABLED is false.
     expect(find.text('Coming soon'), findsOneWidget);
     expect(find.text('Unavailable right now'), findsOneWidget);
-    expect(find.text('Cancel Request'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Confirm cash on door'), findsOneWidget);
   });
 
   testWidgets('host does not see the guest payment section', (tester) async {
@@ -137,13 +136,9 @@ void main() {
       confirmBooking: confirm,
     );
 
-    await tester.ensureVisible(find.text('Confirm Booking'));
+    await tester.tap(find.text('Pay'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Confirm Booking'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Confirm this booking?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Confirm booking'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Confirm cash on door'));
     await tester.pumpAndSettle();
 
     expect(confirmedId, 'f2818a30-075d-4aeb-8e6f-6b2bc9322926');
