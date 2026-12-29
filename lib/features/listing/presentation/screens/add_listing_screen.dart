@@ -759,6 +759,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
       case _WizardStep.guestAccess:
         return _guestAccessChosen;
       case _WizardStep.location:
+        return _locationReady;
       case _WizardStep.amenities:
         return true;
       case _WizardStep.basics:
@@ -779,6 +780,9 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
         _WizardStep.type => _listingTypeId == null ? 'Choose a type to continue.' : null,
         _WizardStep.guestAccess =>
           _guestAccessChosen ? null : 'Choose what guests will have.',
+        _WizardStep.location => _locationReady
+            ? null
+            : 'Set the map pin and enter the address to continue.',
         _WizardStep.basics => _basicsBlockingHint(),
         _WizardStep.photos => _photoBlockingHint,
         _WizardStep.title => _titleBlockingHint,
@@ -787,6 +791,9 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
             : (_pricing == null ? 'Select a price unit to continue.' : null),
         _ => null,
       };
+
+  bool get _locationReady =>
+      _lat != null && _lng != null && _address.text.trim().isNotEmpty;
 
   List<String> _missingRequiredBasics() {
     final specs = _formConfig?.specifications ?? const <FormSpecification>[];
@@ -1119,6 +1126,24 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
 
   Future<void> _publish() async {
     if (_busy) return;
+    if (_address.text.trim().isEmpty) {
+      setState(() {
+        _failure = const Failure(
+          type: FailureType.validation,
+          message: 'Address is required. Enter it on the map step.',
+        );
+      });
+      return;
+    }
+    if (!_editing && (_lat == null || _lng == null)) {
+      setState(() {
+        _failure = const Failure(
+          type: FailureType.validation,
+          message: 'Pick the location on the map before submitting.',
+        );
+      });
+      return;
+    }
     if (_photos.isEmpty) {
       setState(() {
         _failure = const Failure(
@@ -1936,6 +1961,8 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
               Expanded(
                 child: PinMapPicker(
                   initial: _lat == null ? null : LatLng(_lat!, _lng!),
+                  initialAddress: _address.text,
+                  requireAddress: true,
                   confirmLabel: _editing ? 'Use this location' : 'Confirm location',
                   onSkip: _editing ? () => _skipSection(_WizardStep.location) : null,
                   onBack: _back,
