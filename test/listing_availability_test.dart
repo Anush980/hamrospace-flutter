@@ -8,6 +8,9 @@ import 'package:hamrospace/features/listing/domain/entities/listing.dart';
 import 'package:hamrospace/features/listing/domain/entities/listing_enums.dart';
 import 'package:hamrospace/features/listing/presentation/providers/listing_providers.dart';
 import 'package:hamrospace/features/listing/presentation/screens/listing_detail_screen.dart';
+import 'package:hamrospace/core/pagination/page_result.dart';
+import 'package:hamrospace/features/question/domain/entities/listing_question.dart';
+import 'package:hamrospace/features/question/presentation/providers/question_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 ListingDetail _listing({
@@ -48,6 +51,17 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           authControllerProvider.overrideWith(_UnauthedAuthController.new),
           listingDetailProvider(detail.id).overrideWith((ref) async => detail),
+          listingQuestionsProvider((listingId: detail.id, size: 5)).overrideWith(
+            (ref) async => const PageResult<ListingQuestion>(
+              items: [],
+              page: 0,
+              size: 5,
+              totalElements: 0,
+              totalPages: 0,
+              hasNext: false,
+              hasPrevious: false,
+            ),
+          ),
         ],
         child: MaterialApp(
           theme: AppTheme.light,

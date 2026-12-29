@@ -113,6 +113,14 @@ class NotificationsScreen extends ConsumerWidget {
     }
     final refId = n.referenceId;
     if (refId == null || refId.isEmpty) return;
+    // Q&A notifications point at the listing; open it straight on the questions section.
+    final isQuestion = n.type == NotificationType.questionAsked ||
+        n.type == NotificationType.questionReplied ||
+        n.referenceType?.toUpperCase() == 'LISTING';
+    if (isQuestion) {
+      context.push(AppRoutes.listing(refId, focusQuestions: true));
+      return;
+    }
     final isBooking = n.referenceType == null ||
         n.referenceType!.toUpperCase() == 'BOOKING' ||
         n.type.name.startsWith('booking');
