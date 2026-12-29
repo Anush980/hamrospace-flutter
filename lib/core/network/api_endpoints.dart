@@ -128,6 +128,11 @@ class ApiEndpoints {
   // Amenities
   static const amenities = '/v1/amenities';
 
+  // Listing Q&A
+  static String listingQuestions(String id) => '/v1/listings/$id/questions';
+  static String question(String id) => '/v1/questions/$id';
+  static String questionReply(String id) => '/v1/questions/$id/reply';
+
   // Admin (not wired into the mobile app yet)
   static const adminUsers = '/v1/admin/users';
   static const adminListings = '/v1/admin/listings';

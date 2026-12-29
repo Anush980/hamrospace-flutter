@@ -34,12 +34,16 @@ import 'package:hamrospace/features/review/presentation/widgets/review_sheet.dar
 import 'package:hamrospace/features/saved/presentation/providers/saved_providers.dart';
 import 'package:hamrospace/features/inquiry/domain/entities/inquiry.dart';
 import 'package:hamrospace/features/inquiry/presentation/providers/inquiry_providers.dart';
+import 'package:hamrospace/features/question/presentation/widgets/listing_questions_section.dart';
 
 /// Public listing page. Guests see the area only; the exact address unlocks after a booking is
 /// accepted. "Reserve" opens the checkout (details, then payment).
 class ListingDetailScreen extends ConsumerWidget {
-  const ListingDetailScreen({super.key, required this.id});
+  const ListingDetailScreen({super.key, required this.id, this.focusQuestions = false});
   final String id;
+
+  /// Opened from a Q&A notification: scroll straight to the questions section.
+  final bool focusQuestions;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -83,7 +87,7 @@ class ListingDetailScreen extends ConsumerWidget {
             onRetry: () => ref.invalidate(listingDetailProvider(id)),
           ),
         ),
-        data: (listing) => _Page(listing: listing),
+        data: (listing) => _Page(listing: listing, focusQuestions: focusQuestions),
       ),
     );
   }
@@ -103,8 +107,9 @@ IconData _specIcon(String code) => switch (code) {
     };
 
 class _Page extends ConsumerWidget {
-  const _Page({required this.listing});
+  const _Page({required this.listing, this.focusQuestions = false});
   final ListingDetail listing;
+  final bool focusQuestions;
 
   void _reserve(BuildContext context, WidgetRef ref) {
     if (!listing.isBookable) return;
@@ -414,6 +419,8 @@ class _Page extends ConsumerWidget {
                       const SizedBox(height: 14),
                       _Amenities(amenities: l.amenities),
                     ],
+                    const _Divider(),
+                    ListingQuestionsSection(listing: l, focusWhenReady: focusQuestions),
                     const _Divider(),
                     Text('Where you\u2019ll be', style: t.titleLarge),
                     const SizedBox(height: 4),

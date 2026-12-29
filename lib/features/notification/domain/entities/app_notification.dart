@@ -10,6 +10,8 @@ enum NotificationType {
   bookingCompleted,
   bookingNoShow,
   bookingPaymentRequired,
+  questionAsked,
+  questionReplied,
   promotion,
   announcement,
   unknown,

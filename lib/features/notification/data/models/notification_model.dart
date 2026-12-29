@@ -36,6 +36,8 @@ class NotificationModel {
         'BOOKING_COMPLETED' => NotificationType.bookingCompleted,
         'BOOKING_NO_SHOW' => NotificationType.bookingNoShow,
         'BOOKING_PAYMENT_REQUIRED' => NotificationType.bookingPaymentRequired,
+        'LISTING_QUESTION_ASKED' => NotificationType.questionAsked,
+        'LISTING_QUESTION_REPLIED' => NotificationType.questionReplied,
         'PROMOTION' => NotificationType.promotion,
         'ANNOUNCEMENT' => NotificationType.announcement,
         _ => NotificationType.unknown,

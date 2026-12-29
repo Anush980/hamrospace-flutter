@@ -93,7 +93,8 @@ class AppRoutes {
   static String checkout(String id) => '/listing/$id/book';
   static const bookingSuccessPattern = '/booking/success/:id';
   static String bookingSuccess(String id) => '/booking/success/$id';
-  static String listing(String id) => '/listing/$id';
+  static String listing(String id, {bool focusQuestions = false}) =>
+      focusQuestions ? '/listing/$id?focus=questions' : '/listing/$id';
 
   /// Login / sign-up pages. They can be dismissed; the app is browsable as a guest.
   static const authRoutes = {
@@ -207,8 +208,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.listingPattern,
-        builder: (_, state) =>
-            ListingDetailScreen(id: state.pathParameters['id']!),
+        builder: (_, state) => ListingDetailScreen(
+          id: state.pathParameters['id']!,
+          focusQuestions: state.uri.queryParameters['focus'] == 'questions',
+        ),
       ),
       GoRoute(
         path: AppRoutes.listingEditPattern,
