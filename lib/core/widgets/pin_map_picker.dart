@@ -27,6 +27,8 @@ class PinMapPicker extends ConsumerStatefulWidget {
     this.onBack,
     this.backLabel = 'Back',
     this.initial,
+    this.initialAddress,
+    this.requireAddress = false,
     this.topLeft,
     this.topRight,
     this.autoLocate = true,
@@ -42,6 +44,8 @@ class PinMapPicker extends ConsumerStatefulWidget {
   final VoidCallback? onBack;
   final String backLabel;
   final LatLng? initial;
+  final String? initialAddress;
+  final bool requireAddress;
   final Widget? topLeft;
   final Widget? topRight;
   final bool autoLocate;
@@ -55,6 +59,7 @@ class PinMapPicker extends ConsumerStatefulWidget {
 class _PinMapPickerState extends ConsumerState<PinMapPicker> {
   final _controller = MapController();
   final _query = TextEditingController();
+  final _addressController = TextEditingController();
   final _focus = FocusNode();
 
   late LatLng _center = widget.initial ??
@@ -63,6 +68,7 @@ class _PinMapPickerState extends ConsumerState<PinMapPicker> {
   bool _moving = false;
   bool _resolving = true;
   String? _address;
+  bool _addressEdited = false;
   Timer? _settle;
   int _gen = 0;
 
@@ -77,6 +83,10 @@ class _PinMapPickerState extends ConsumerState<PinMapPicker> {
   @override
   void initState() {
     super.initState();
+    _address = widget.initialAddress?.trim().isEmpty == true
+        ? null
+        : widget.initialAddress?.trim();
+    _addressController.text = _address ?? '';
     _focus.addListener(() => setState(() {}));
   }
 
@@ -85,6 +95,7 @@ class _PinMapPickerState extends ConsumerState<PinMapPicker> {
     _settle?.cancel();
     _debounce?.cancel();
     _query.dispose();
+    _addressController.dispose();
     _focus.dispose();
     _controller.dispose();
     super.dispose();
@@ -102,6 +113,7 @@ class _PinMapPickerState extends ConsumerState<PinMapPicker> {
     _center = camera.center;
     if (hasGesture) {
       _useLabel = false;
+      _addressEdited = false;
       if (!_moving) setState(() => _moving = true);
     }
     _settle?.cancel();
@@ -124,7 +136,10 @@ class _PinMapPickerState extends ConsumerState<PinMapPicker> {
     if (!mounted || gen != _gen) return;
     setState(() {
       _resolving = false;
-      _address = a;
+      if (!_addressEdited && a != null && a.trim().isNotEmpty) {
+        _address = a.trim();
+        _addressController.text = _address!;
+      }
     });
   }
 
@@ -143,6 +158,7 @@ class _PinMapPickerState extends ConsumerState<PinMapPicker> {
         setState(() {
           _me = me;
           _useLabel = false; // the address is looked up for your position
+          _addressEdited = false;
         });
         _controller.move(me, 16.5);
       },
@@ -186,6 +202,8 @@ class _PinMapPickerState extends ConsumerState<PinMapPicker> {
       _results = const [];
       _useLabel = true;
       _address = r.label;
+      _addressController.text = r.label;
+      _addressEdited = false;
       _resolving = false;
       _center = point;
     });
@@ -219,12 +237,10 @@ class _PinMapPickerState extends ConsumerState<PinMapPicker> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final t = Theme.of(context).textTheme;
-    final addressText = _resolving
-        ? 'Finding address\u2026'
-        : (_address ??
-            '${_center.latitude.toStringAsFixed(5)}, ${_center.longitude.toStringAsFixed(5)}');
     final showPanel =
         widget.showSearch && _focus.hasFocus && _query.text.trim().length >= 3;
+    final addressValue = _addressController.text.trim();
+    final canConfirm = !_moving && (!widget.requireAddress || addressValue.isNotEmpty);
 
     return Column(children: [
       Expanded(
@@ -405,19 +421,33 @@ class _PinMapPickerState extends ConsumerState<PinMapPicker> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Row(children: [
-                Icon(Icons.location_on_rounded, color: p.primary, size: 22),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Icon(Icons.location_on_rounded, color: p.primary, size: 22),
+                ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    child: Text(
-                      addressText,
-                      key: ValueKey(addressText),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.bodyLarge
-                          ?.copyWith(color: _resolving ? p.muted : p.ink),
+                  child: TextField(
+                    key: const Key('map-address-field'),
+                    controller: _addressController,
+                    onChanged: (value) {
+                      setState(() {
+                        _addressEdited = true;
+                        _address = value.trim().isEmpty ? null : value.trim();
+                      });
+                    },
+                    maxLines: 2,
+                    minLines: 1,
+                    style: t.bodyLarge?.copyWith(color: p.ink),
+                    decoration: InputDecoration(
+                      hintText: _resolving
+                          ? 'Finding address\u2026'
+                          : 'Enter address (required)',
+                      hintStyle: t.bodyLarge?.copyWith(color: p.muted),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      border: InputBorder.none,
                     ),
                   ),
                 ),
@@ -426,10 +456,12 @@ class _PinMapPickerState extends ConsumerState<PinMapPicker> {
               if (widget.onBack == null && widget.onSkip == null)
                 AppButton(
                   label: widget.confirmLabel,
-                  onPressed: _moving
-                      ? null
-                      : () => widget.onConfirm(
-                          _center.latitude, _center.longitude, _address),
+                  onPressed: canConfirm
+                      ? () => widget.onConfirm(
+                          _center.latitude,
+                          _center.longitude,
+                          addressValue.isEmpty ? null : addressValue)
+                      : null,
                 )
               else
                 Row(children: [
@@ -457,10 +489,12 @@ class _PinMapPickerState extends ConsumerState<PinMapPicker> {
                     flex: widget.onBack == null && widget.onSkip != null ? 2 : 1,
                     child: AppButton(
                       label: widget.confirmLabel,
-                      onPressed: _moving
-                          ? null
-                          : () => widget.onConfirm(
-                              _center.latitude, _center.longitude, _address),
+                      onPressed: canConfirm
+                          ? () => widget.onConfirm(
+                              _center.latitude,
+                              _center.longitude,
+                              addressValue.isEmpty ? null : addressValue)
+                          : null,
                     ),
                   ),
                 ]),
